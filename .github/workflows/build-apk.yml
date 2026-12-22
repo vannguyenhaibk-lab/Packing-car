@@ -29,8 +29,16 @@ jobs:
 
       - name: Prepare web folder
         run: |
+          ls -la
           mkdir -p www
-          cp index.html www/index.html
+          if [ -f "index.html" ]; then
+            cp index.html www/index.html
+          elif [ -f "index-v2.html" ]; then
+            cp index-v2.html www/index.html
+          else
+            echo "Loi: Khong tim thay index.html o thu muc goc repo."
+            exit 1
+          fi
 
       - name: Init Capacitor & add Android
         run: |
