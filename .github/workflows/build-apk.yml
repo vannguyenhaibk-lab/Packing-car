@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - 'index.html'
+      - 'index-v2.html'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
@@ -21,42 +22,37 @@ jobs:
         with:
           node-version: 20
 
-      - name: Setup Java 21
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
       - name: Prepare web folder
         run: |
-          ls -la
           mkdir -p www
           if [ -f "index.html" ]; then
             cp index.html www/index.html
           elif [ -f "index-v2.html" ]; then
             cp index-v2.html www/index.html
           else
-            echo "Loi: Khong tim thay index.html o thu muc goc repo."
+            echo "Khong tim thay index.html o thu muc goc repo"
             exit 1
           fi
 
       - name: Init Capacitor & add Android
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Vi tri xe" "com.vitrixe.app" --web-dir www
           npx cap add android
-
-      - name: Add Camera permission to AndroidManifest
-        run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i '/<application/i \    <uses-permission android:name="android.permission.CAMERA" />' "$MANIFEST"
+          npx cap sync android
 
       - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
