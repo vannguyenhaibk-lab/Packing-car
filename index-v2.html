@@ -78,6 +78,20 @@
       margin-bottom: 14px;
     }
     .card h2 { font-size: 15px; margin: 0 0 10px; }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-head h2 { margin: 0; }
+    .section-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 10px 0 6px;
+      font-weight: 700;
+    }
     .floor-grid, .sign-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -85,17 +99,29 @@
       margin-bottom: 10px;
     }
     .sign-grid { grid-template-columns: repeat(2, 1fr); }
-    .floor-btn, .sign-btn {
+    .speed-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .floor-btn, .sign-btn, .speed-btn {
       padding: 10px 6px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: #0f172a;
       color: var(--text);
-      font-weight: 600;
+      font-weight: 700;
       font-size: 13px;
       cursor: pointer;
       text-align: center;
     }
+    .speed-btn {
+      border-color: #475569;
+      background: #111827;
+      font-size: 14px;
+    }
+    .speed-btn:active, .sign-btn:active { transform: scale(0.98); }
     .floor-btn.selected {
       background: var(--accent-2);
       border-color: var(--accent-2);
@@ -196,6 +222,7 @@
       color: #fff; background: var(--accent); text-decoration: none; cursor: pointer;
     }
     .mini-btn.del { background: var(--danger); }
+    .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     #road-banner {
       position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 998;
       background: #7f1d1d; color: #fff; border: 1px solid #fca5a5;
@@ -292,6 +319,9 @@
     <section id="tab-signs" class="panel">
       <div class="card">
         <h2>Chọn nhanh biển cảnh báo (tự ghim GPS)</h2>
+        <div class="section-label">Giới hạn tốc độ (km/h)</div>
+        <div class="speed-grid" id="speed-grid"></div>
+        <div class="section-label">Cảnh báo đường bộ khác</div>
         <div class="sign-grid" id="sign-grid"></div>
         <label style="font-size:13px;color:#cbd5e1;display:block;margin-bottom:4px;">Bán kính cảnh báo khi đi gần:</label>
         <select id="alert-radius">
@@ -308,7 +338,10 @@
       </div>
 
       <div class="card">
-        <h2>Danh sách cảnh báo đã thu thập</h2>
+        <div class="card-head">
+          <h2>Danh sách cảnh báo đã thu thập</h2>
+          <button type="button" class="mini-btn del" id="btn-clear-all-signs" disabled>Xóa tất cả</button>
+        </div>
         <div id="sign-list" class="sign-list">Chưa có biển cảnh báo nào.</div>
       </div>
     </section>
@@ -375,14 +408,16 @@
     (function () {
       const WINDOW_MSG = 'Bạn đã lên hết kính chưa';
       const FLOORS = ['B1','B2','B3','B4','T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','Ngoài trời'];
+      const SPEED_LIMITS = [30, 40, 50, 60, 70, 80, 90, 100, 120];
       const SIGNS = [
         { id: 'pothole', label: 'Ổ gà', voice: 'Cảnh báo phía trước có ổ gà' },
-        { id: 'flood', label: 'Ngập nước', voice: 'Cảnh báo đoạn đường dễ ngập nước' },
+        { id: 'flood', label: 'Khu đông dân', voice: 'Cảnh báo sắp vào khu đông dân cư' },
         { id: 'speed', label: 'Bắn tốc độ', voice: 'Cảnh báo khu vực có bắn tốc độ' },
         { id: 'camera', label: 'Camera phạt nguội', voice: 'Cảnh báo có camera phạt nguội' },
-        { id: 'narrow', label: 'Đường hẹp', voice: 'Cảnh báo đoạn đường hẹp' },
         { id: 'bump', label: 'Gờ / Dốc cao', voice: 'Cảnh báo có gờ giảm tốc hoặc dốc cao' }
       ];
+
+      const mycarPrefsPlugin = window.Capacitor?.Plugins?.MycarPrefs || null;
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -390,6 +425,7 @@
           document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
           btn.classList.add('active');
           document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+          if (btn.dataset.tab === 'signs') syncSignsFromNative();
         });
       });
 
@@ -711,8 +747,10 @@
         stopCamera(); renderParkSummary(); showWindowAlert();
       });
 
+      const speedGrid = document.getElementById('speed-grid');
       const signGrid = document.getElementById('sign-grid');
       const signListEl = document.getElementById('sign-list');
+      const btnClearAllSigns = document.getElementById('btn-clear-all-signs');
       const radiusEl = document.getElementById('alert-radius');
       const watchStatus = document.getElementById('watch-status');
       const banner = document.getElementById('road-banner');
@@ -720,12 +758,60 @@
       const lastAlertMap = {};
       let watchId = null;
 
+      function normalizeSigns(arr) {
+        if (!Array.isArray(arr)) return [];
+        const seen = new Set();
+        const out = [];
+        for (const s of arr) {
+          if (!s || typeof s.label !== 'string') continue;
+          const key = s.id || `${s.label}_${s.lat}_${s.lng}_${s.time}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({
+            id: s.id || key,
+            label: s.label,
+            voice: s.voice || `Cảnh báo ${s.label}`,
+            lat: Number(s.lat) || 0,
+            lng: Number(s.lng) || 0,
+            time: s.time || ''
+          });
+        }
+        return out.slice(0, 200);
+      }
+
+      async function pushSignsToNative(arr) {
+        if (!mycarPrefsPlugin?.setSigns) return;
+        try {
+          await mycarPrefsPlugin.setSigns({ json: JSON.stringify(normalizeSigns(arr)) });
+        } catch (_) {}
+      }
+
       function loadSigns() {
-        try { return JSON.parse(localStorage.getItem('mycar_road_signs') || '[]'); } catch (_) { return []; }
+        try { return normalizeSigns(JSON.parse(localStorage.getItem('mycar_road_signs') || '[]')); } catch (_) { return []; }
       }
       function saveSigns(arr) {
-        localStorage.setItem('mycar_road_signs', JSON.stringify(arr));
+        const normalized = normalizeSigns(arr);
+        localStorage.setItem('mycar_road_signs', JSON.stringify(normalized));
+        return pushSignsToNative(normalized);
       }
+      async function syncSignsFromNative() {
+        const localList = loadSigns();
+        if (!mycarPrefsPlugin?.getSigns) return localList;
+        try {
+          const res = await mycarPrefsPlugin.getSigns();
+          const nativeList = normalizeSigns(JSON.parse(res?.json || '[]'));
+          const merged = normalizeSigns(nativeList.concat(localList));
+          localStorage.setItem('mycar_road_signs', JSON.stringify(merged));
+          if (merged.length !== nativeList.length) {
+            await pushSignsToNative(merged);
+          }
+          renderSigns();
+          return merged;
+        } catch (_) {
+          return localList;
+        }
+      }
+
       function distanceMeters(lat1, lon1, lat2, lon2) {
         const R = 6371000;
         const toRad = d => d * Math.PI / 180;
@@ -737,6 +823,7 @@
 
       function renderSigns() {
         const list = loadSigns();
+        btnClearAllSigns.disabled = list.length === 0;
         if (!list.length) { signListEl.textContent = 'Chưa có biển cảnh báo nào.'; return; }
         signListEl.innerHTML = '';
         list.forEach((item, idx) => {
@@ -747,13 +834,28 @@
           const mapLink = document.createElement('a'); mapLink.className = 'mini-btn'; mapLink.textContent = 'Maps';
           mapLink.href = `https://www.google.com/maps?q=${item.lat},${item.lng}`; mapLink.target = '_blank'; mapLink.rel = 'noopener';
           const del = document.createElement('button'); del.type = 'button'; del.className = 'mini-btn del'; del.textContent = 'Xóa';
-          del.addEventListener('click', () => {
-            const next = loadSigns(); next.splice(idx, 1); saveSigns(next); renderSigns();
+          del.addEventListener('click', async () => {
+            const next = loadSigns(); next.splice(idx, 1); await saveSigns(next); renderSigns();
           });
           actions.append(mapLink, del); row.append(info, actions); signListEl.appendChild(row);
         });
       }
+
+      btnClearAllSigns.addEventListener('click', async () => {
+        if (!loadSigns().length) return;
+        if (!confirm('Xóa toàn bộ cảnh báo đã lưu (cả trên máy và Android Auto)?')) return;
+        Object.keys(lastAlertMap).forEach(k => delete lastAlertMap[k]);
+        banner.classList.remove('show');
+        await saveSigns([]);
+        renderSigns();
+        watchStatus.textContent = 'Đã xóa toàn bộ cảnh báo.';
+      });
+
       renderSigns();
+      syncSignsFromNative();
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) syncSignsFromNative();
+      });
 
       function checkNearbySigns(lat, lng) {
         const radius = Number(radiusEl.value || 180);
@@ -779,7 +881,7 @@
         if (!navigator.geolocation) { alert('Thiết bị không hỗ trợ GPS.'); return; }
         watchStatus.textContent = `Đang lấy GPS để lưu "${sign.label}"...`;
         navigator.geolocation.getCurrentPosition(
-          pos => {
+          async pos => {
             const list = loadSigns();
             list.unshift({
               id: sign.id + '_' + Date.now(),
@@ -789,7 +891,7 @@
               lng: pos.coords.longitude,
               time: new Date().toLocaleString('vi-VN')
             });
-            saveSigns(list);
+            await saveSigns(list);
             renderSigns();
             watchStatus.textContent = `Đã lưu cảnh báo "${sign.label}" tại vị trí hiện tại.`;
             speakVietnamese(`Đã lưu cảnh báo ${sign.label}`);
@@ -798,6 +900,19 @@
           { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
         );
       }
+
+      SPEED_LIMITS.forEach(kmh => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'speed-btn';
+        btn.textContent = `${kmh} km/h`;
+        btn.addEventListener('click', () => addRoadSign({
+          id: `speed_${kmh}`,
+          label: `Tốc độ ${kmh}`,
+          voice: `Cảnh báo giới hạn tốc độ ${kmh} km/h`
+        }));
+        speedGrid.appendChild(btn);
+      });
 
       SIGNS.forEach(s => {
         const btn = document.createElement('button');
