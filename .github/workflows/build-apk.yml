@@ -44,7 +44,7 @@ jobs:
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/geolocation@6
-          npx cap init "Vi tri xe" "com.vitrixe.app" --web-dir www
+          npx cap init "Mycar Note" "com.mycarnote.app" --web-dir www
           npx cap add android
 
       - name: Configure Capacitor HTTPS scheme
@@ -53,12 +53,26 @@ jobs:
             const fs = require("fs");
             const p = "capacitor.config.json";
             const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
+            cfg.appName = "Mycar Note";
             cfg.server = Object.assign({}, cfg.server, { androidScheme: "https" });
             fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
           '
           npx cap sync android
 
-      - name: Add Location permissions to AndroidManifest
+      - name: Set Android app display name to Mycar Note
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/src/main/res/values/strings.xml";
+            let xml = fs.readFileSync(p, "utf8");
+            xml = xml
+              .replace(/<string name="app_name">.*?<\/string>/g, "<string name=\"app_name\">Mycar Note</string>")
+              .replace(/<string name="title_activity_main">.*?<\/string>/g, "<string name=\"title_activity_main\">Mycar Note</string>")
+              .replace(/<string name="custom_url_scheme">.*?<\/string>/g, "<string name=\"custom_url_scheme\">mycarnote</string>");
+            fs.writeFileSync(p, xml);
+          '
+
+      - name: Add Location and Camera permissions to AndroidManifest
         run: |
           node -e '
             const fs = require("fs");
@@ -66,14 +80,19 @@ jobs:
             let xml = fs.readFileSync(p, "utf8");
             const perms = [
               "android.permission.ACCESS_COARSE_LOCATION",
-              "android.permission.ACCESS_FINE_LOCATION"
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.CAMERA"
             ].filter(perm => !xml.includes(perm))
              .map(perm => `    <uses-permission android:name="${perm}" />`)
              .join("\n");
             if (perms) {
               xml = xml.replace("<application", `${perms}\n\n    <application`);
-              fs.writeFileSync(p, xml);
             }
+            const feat = "android.hardware.camera";
+            if (!xml.includes(feat)) {
+              xml = xml.replace("<application", `    <uses-feature android:name="${feat}" android:required="false" />\n\n    <application`);
+            }
+            fs.writeFileSync(p, xml);
           '
 
       - name: Build Debug APK
@@ -85,5 +104,5 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vi-tri-xe-apk
+          name: mycar-note-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
