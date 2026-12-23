@@ -253,6 +253,13 @@ jobs:
           from pathlib import Path
           import re
 
+          v = Path("android/variables.gradle")
+          if v.exists():
+              txt = v.read_text(encoding="utf-8")
+              txt = re.sub(r'compileSdkVersion\s*=\s*\d+', 'compileSdkVersion = 35', txt)
+              txt = re.sub(r'targetSdkVersion\s*=\s*\d+', 'targetSdkVersion = 35', txt)
+              v.write_text(txt, encoding="utf-8")
+
           strings_p = Path("android/app/src/main/res/values/strings.xml")
           s = strings_p.read_text(encoding="utf-8")
           s = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">Mycar Note</string>', s)
@@ -264,7 +271,7 @@ jobs:
           g = gradle_p.read_text(encoding="utf-8")
           dep = '    implementation "androidx.car.app:app-projected:1.4.0"'
           if dep not in g:
-              g = g.replace("dependencies {", "dependencies {\n" + dep, 1)
+              g = re.sub(r'dependencies\s*\{', 'dependencies {\n' + dep, g, count=1)
               gradle_p.write_text(g, encoding="utf-8")
 
           man_p = Path("android/app/src/main/AndroidManifest.xml")
@@ -276,7 +283,7 @@ jobs:
           ]
           missing = [p for p in perms if p not in xml]
           if missing:
-              xml = re.sub(r'(<manifest[^>]*>\s*)', r'\1' + "\n    ".join(missing) + "\n\n", xml, count=1)
+              xml = re.sub(r'(<manifest[^>]*>\s*)', r'\1' + '\n    '.join(missing) + '\n\n', xml, count=1)
           if 'android.hardware.camera' not in xml:
               xml = re.sub(r'(<application[\s>])', '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n\n    \\1', xml, count=1)
           if 'com.google.android.gms.car.application' not in xml:
@@ -288,7 +295,9 @@ jobs:
                   '            <intent-filter><action android:name="androidx.car.app.CarAppService" /></intent-filter>\n'
                   '        </service>\n'
               )
-              xml = xml.replace("</application>", svc + "    </application>", 1)
+              if '</application>' not in xml:
+                  raise RuntimeError("Khong tim thay </application> trong AndroidManifest.xml")
+              xml = xml.replace('</application>', svc + '    </application>', 1)
           man_p.write_text(xml, encoding="utf-8")
           PY
 
@@ -296,7 +305,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug --console=plain --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
