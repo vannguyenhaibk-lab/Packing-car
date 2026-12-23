@@ -43,10 +43,38 @@ jobs:
       - name: Init Capacitor & add Android
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/geolocation@6
           npx cap init "Vi tri xe" "com.vitrixe.app" --web-dir www
           npx cap add android
+
+      - name: Configure Capacitor HTTPS scheme
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "capacitor.config.json";
+            const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
+            cfg.server = Object.assign({}, cfg.server, { androidScheme: "https" });
+            fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
+          '
           npx cap sync android
+
+      - name: Add Location permissions to AndroidManifest
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(p, "utf8");
+            const perms = [
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION"
+            ].filter(perm => !xml.includes(perm))
+             .map(perm => `    <uses-permission android:name="${perm}" />`)
+             .join("\n");
+            if (perms) {
+              xml = xml.replace("<application", `${perms}\n\n    <application`);
+              fs.writeFileSync(p, xml);
+            }
+          '
 
       - name: Build Debug APK
         run: |
