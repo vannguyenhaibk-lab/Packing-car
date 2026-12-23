@@ -1,312 +1,213 @@
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#2563eb" />
-  <title>Ghi nhớ vị trí đỗ xe</title>
-  <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 14px; background: #f1f5f9; color: #0f172a; padding-bottom: 32px; }
-    .card { background: #ffffff; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); }
-    .label-muted { font-size: 13px; color: #64748b; margin-bottom: 4px; }
-    .status { font-size: 22px; font-weight: 700; color: #2563eb; margin: 2px 0; }
-    .sub-info { font-size: 13px; color: #475569; margin-top: 4px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
-    .floor-btn {
-      display: flex; align-items: center; justify-content: center;
-      padding: 13px 0; border-radius: 12px; border: 1.5px solid #e2e8f0;
-      background: #f8fafc; font-weight: 600; font-size: 15px; color: #1e293b;
-      cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
-      transition: all 0.15s ease;
-    }
-    .floor-btn.active { background: #2563eb; color: #ffffff; border-color: #2563eb; box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25); }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .chip {
-      padding: 6px 12px; border-radius: 999px; border: 1px solid #cbd5e1;
-      background: #f8fafc; font-size: 13px; color: #334155; cursor: pointer;
-    }
-    .chip:active { background: #e2e8f0; }
-    input[type="text"] {
-      width: 100%; padding: 12px 14px; border: 1.5px solid #cbd5e1; border-radius: 12px;
-      font-size: 15px; margin-top: 10px; outline: none;
-    }
-    input[type="text"]:focus { border-color: #2563eb; }
-    .toggle-row {
-      display: flex; justify-content: space-between; align-items: center;
-      background: #eff6ff; padding: 10px 12px; border-radius: 12px;
-      margin-bottom: 14px; font-size: 14px; color: #1e3a8a;
-    }
-    .toggle-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: #2563eb; cursor: pointer; }
-    .btn {
-      width: 100%; padding: 13px; border-radius: 12px; border: none;
-      font-size: 15px; font-weight: 600; cursor: pointer; text-align: center;
-    }
-    .btn-save { background: #16a34a; color: #ffffff; margin-top: 14px; }
-    .btn-clear { background: #fee2e2; color: #b91c1c; padding: 6px 10px; font-size: 12px; border-radius: 8px; border: none; cursor: pointer; }
-    #preview, #savedPhoto {
-      width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px;
-      margin-top: 10px; display: none; cursor: pointer;
-    }
-    #cameraInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-    .history-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px;
-    }
-    .history-item:last-child { border-bottom: none; }
-    .section-title { font-size: 13px; font-weight: 600; color: #64748b; margin-bottom: 6px; }
-    .modal {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.88);
-      z-index: 999; align-items: center; justify-content: center; padding: 16px;
-    }
-    .modal img { max-width: 100%; max-height: 90vh; border-radius: 10px; }
-  </style>
-</head>
-<body>
+<!-- ===== BẮT ĐẦU PHẦN NHẮC BẢO HIỂM & ĐĂNG KIỂM ===== -->
+<style>
+  .reminder-box {
+    background: #ffffff;
+    border-radius: 14px;
+    padding: 16px;
+    margin: 16px 0;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    font-family: system-ui, -apple-system, sans-serif;
+    color: #1f2937;
+  }
+  .reminder-box h3 {
+    margin: 0 0 10px;
+    font-size: 16px;
+  }
+  .rem-status {
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    background: #f3f4f6;
+  }
+  .rem-ok { background: #dcfce7; color: #166534; }
+  .rem-warn { background: #fef9c3; color: #854d0e; }
+  .rem-danger { background: #fee2e2; color: #991b1b; }
+  .rem-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .rem-row input[type="date"] {
+    padding: 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  .rem-btn {
+    display: inline-block;
+    padding: 10px 14px;
+    background: #2563eb;
+    color: #fff;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 14px;
+    cursor: pointer;
+    border: none;
+  }
+  .rem-preview {
+    margin-top: 8px;
+    max-width: 100%;
+    border-radius: 10px;
+    border: 1px solid #e5e7eb;
+    display: none;
+  }
+  .rem-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .rem-btn-del {
+    background: #ef4444;
+  }
+</style>
 
-  <!-- Thẻ vị trí hiện tại -->
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-      <div>
-        <div class="label-muted">Vị trí xe hiện tại</div>
-        <div class="status" id="currentStatus">Chưa lưu vị trí</div>
-      </div>
-      <button class="btn-clear" onclick="clearCurrent()">Xóa</button>
-    </div>
-    <div class="sub-info" id="currentTime"></div>
-    <img id="savedPhoto" alt="Ảnh cột đỗ xe" onclick="openModal(this.src)" />
+<div class="reminder-box">
+  <h3>1. Bảo hiểm trách nhiệm dân sự (TNDS)</h3>
+  <div id="ins-status" class="rem-status">Chưa đặt ngày hết hạn</div>
+  <div class="rem-row">
+    <label for="ins-date">Ngày hết hạn:</label>
+    <input type="date" id="ins-date" />
   </div>
-
-  <!-- Thẻ chọn tầng & lưu -->
-  <div class="card">
-    <div class="toggle-row">
-      <span><strong>Tự động mở Camera</strong> khi chọn tầng</span>
-      <input type="checkbox" id="autoCam" checked />
-    </div>
-
-    <!-- Input camera ẩn -->
-    <input type="file" id="cameraInput" accept="image/*" capture="environment" />
-
-    <div class="section-title">Tầng hầm</div>
-    <div class="grid-4" id="basementGrid"></div>
-
-    <div class="section-title">Tầng nổi (1 – 10)</div>
-    <div class="grid-5" id="upperGrid"></div>
-
-    <label class="floor-btn" data-floor="Ngoài trời" style="margin-bottom:8px;">Ngoài trời</label>
-
-    <input type="text" id="pillarInput" placeholder="Mã cột / ghi chú (vd: Cột A12)" />
-    <div class="chips">
-      <button type="button" class="chip" onclick="appendChip('A')">A</button>
-      <button type="button" class="chip" onclick="appendChip('B')">B</button>
-      <button type="button" class="chip" onclick="appendChip('C')">C</button>
-      <button type="button" class="chip" onclick="appendChip('D')">D</button>
-      <button type="button" class="chip" onclick="appendChip('Gần lối ra')">Gần lối ra</button>
-    </div>
-
-    <img id="preview" alt="Xem trước ảnh" onclick="openModal(this.src)" />
-
-    <button type="button" class="btn btn-save" id="saveBtn" onclick="saveParking()">Lưu vị trí xe</button>
+  <div class="rem-actions">
+    <label class="rem-btn">
+      Đính kèm ảnh bảo hiểm
+      <input type="file" id="ins-file" accept="image/*" hidden />
+    </label>
+    <button type="button" class="rem-btn rem-btn-del" id="ins-del-img" style="display:none;">Xóa ảnh</button>
   </div>
+  <img id="ins-preview" class="rem-preview" alt="Ảnh bảo hiểm TNDS" />
+</div>
 
-  <!-- Lịch sử 5 lần gần nhất -->
-  <div class="card" id="historyCard" style="display:none;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-      <div class="section-title" style="margin:0;">Lịch sử gần đây</div>
-      <button class="btn-clear" onclick="clearHistory()">Xóa lịch sử</button>
-    </div>
-    <div id="historyList"></div>
+<div class="reminder-box">
+  <h3>2. Lịch đăng kiểm</h3>
+  <div id="reg-status" class="rem-status">Chưa đặt ngày hết hạn</div>
+  <div class="rem-row">
+    <label for="reg-date">Ngày hết hạn đăng kiểm:</label>
+    <input type="date" id="reg-date" />
   </div>
-
-  <!-- Modal xem ảnh phóng to -->
-  <div class="modal" id="imgModal" onclick="this.style.display='none'">
-    <img id="modalImg" src="" alt="Phóng to" />
+  <div class="rem-actions">
+    <label class="rem-btn">
+      Đính kèm ảnh đăng kiểm
+      <input type="file" id="reg-file" accept="image/*" hidden />
+    </label>
+    <button type="button" class="rem-btn rem-btn-del" id="reg-del-img" style="display:none;">Xóa ảnh</button>
   </div>
+  <img id="reg-preview" class="rem-preview" alt="Ảnh đăng kiểm" />
+</div>
 
-  <script>
-    const basements = ["B1", "B2", "B3", "B4"];
-    const uppers = [
-      { short: "T1", full: "Tầng 1" }, { short: "T2", full: "Tầng 2" },
-      { short: "T3", full: "Tầng 3" }, { short: "T4", full: "Tầng 4" },
-      { short: "T5", full: "Tầng 5" }, { short: "T6", full: "Tầng 6" },
-      { short: "T7", full: "Tầng 7" }, { short: "T8", full: "Tầng 8" },
-      { short: "T9", full: "Tầng 9" }, { short: "T10", full: "Tầng 10" }
-    ];
+<script>
+(function() {
+  const ITEMS = [
+    { key: 'vf7_insurance', dateId: 'ins-date', fileId: 'ins-file', imgId: 'ins-preview', statusId: 'ins-status', delId: 'ins-del-img', label: 'bảo hiểm TNDS' },
+    { key: 'vf7_registration', dateId: 'reg-date', fileId: 'reg-file', imgId: 'reg-preview', statusId: 'reg-status', delId: 'reg-del-img', label: 'đăng kiểm' }
+  ];
 
-    let selectedFloor = "";
-    let currentPhotoData = "";
+  function calcDaysLeft(dateStr) {
+    if (!dateStr) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const target = new Date(dateStr + 'T00:00:00');
+    return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  }
 
-    const autoCamEl = document.getElementById("autoCam");
-    const camInput = document.getElementById("cameraInput");
+  function updateStatus(el, dateStr, label) {
+    el.className = 'rem-status';
+    if (!dateStr) {
+      el.textContent = 'Chưa đặt ngày hết hạn ' + label;
+      return;
+    }
+    const days = calcDaysLeft(dateStr);
+    if (days < 0) {
+      el.classList.add('rem-danger');
+      el.textContent = `Đã quá hạn ${Math.abs(days)} ngày (${dateStr})`;
+    } else if (days === 0) {
+      el.classList.add('rem-danger');
+      el.textContent = `Hết hạn hôm nay (${dateStr})!`;
+    } else if (days <= 7) {
+      el.classList.add('rem-danger');
+      el.textContent = `Sắp hết hạn: còn ${days} ngày (${dateStr})`;
+    } else if (days <= 30) {
+      el.classList.add('rem-warn');
+      el.textContent = `Cần chuẩn bị: còn ${days} ngày (${dateStr})`;
+    } else {
+      el.classList.add('rem-ok');
+      el.textContent = `Còn hạn ${days} ngày (đến ${dateStr})`;
+    }
+  }
 
-    // Khôi phục trạng thái công tắc auto camera
-    const savedAuto = localStorage.getItem("vf7_auto_cam");
-    if (savedAuto !== null) autoCamEl.checked = savedAuto === "1";
+  function compressImage(file, maxW, quality, cb) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        cb(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
 
-    function createFloorLabel(text, floorValue) {
-      const el = document.createElement("label");
-      el.className = "floor-btn";
-      el.textContent = text;
-      el.dataset.floor = floorValue;
-      return el;
+  ITEMS.forEach(item => {
+    const dateEl = document.getElementById(item.dateId);
+    const fileEl = document.getElementById(item.fileId);
+    const imgEl = document.getElementById(item.imgId);
+    const statusEl = document.getElementById(item.statusId);
+    const delEl = document.getElementById(item.delId);
+
+    // Tải dữ liệu đã lưu
+    const savedDate = localStorage.getItem(item.key + '_date') || '';
+    const savedImg = localStorage.getItem(item.key + '_img') || '';
+
+    dateEl.value = savedDate;
+    updateStatus(statusEl, savedDate, item.label);
+
+    if (savedImg) {
+      imgEl.src = savedImg;
+      imgEl.style.display = 'block';
+      delEl.style.display = 'inline-block';
     }
 
-    const basementGrid = document.getElementById("basementGrid");
-    basements.forEach(b => basementGrid.appendChild(createFloorLabel(b, "Hầm " + b)));
+    // Lưu ngày hết hạn
+    dateEl.addEventListener('change', () => {
+      localStorage.setItem(item.key + '_date', dateEl.value);
+      updateStatus(statusEl, dateEl.value, item.label);
+    });
 
-    const upperGrid = document.getElementById("upperGrid");
-    uppers.forEach(u => upperGrid.appendChild(createFloorLabel(u.short, u.full)));
-
-    function syncCameraLabels() {
-      const isAuto = autoCamEl.checked;
-      localStorage.setItem("vf7_auto_cam", isAuto ? "1" : "0");
-      document.querySelectorAll(".floor-btn").forEach(btn => {
-        if (isAuto) {
-          btn.setAttribute("for", "cameraInput");
-        } else {
-          btn.removeAttribute("for");
+    // Lưu ảnh (nén về tối đa 1000px để nhẹ bộ nhớ)
+    fileEl.addEventListener('change', () => {
+      const file = fileEl.files && fileEl.files[0];
+      if (!file) return;
+      compressImage(file, 1000, 0.75, (dataUrl) => {
+        try {
+          localStorage.setItem(item.key + '_img', dataUrl);
+          imgEl.src = dataUrl;
+          imgEl.style.display = 'block';
+          delEl.style.display = 'inline-block';
+        } catch (err) {
+          alert('Ảnh quá lớn, không đủ bộ nhớ lưu. Hãy chọn ảnh nhẹ hơn.');
         }
       });
-    }
-
-    autoCamEl.addEventListener("change", syncCameraLabels);
-    syncCameraLabels();
-
-    document.querySelectorAll(".floor-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".floor-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        selectedFloor = btn.dataset.floor;
-      });
     });
 
-    function appendChip(text) {
-      const input = document.getElementById("pillarInput");
-      input.value = input.value.trim() ? input.value.trim() + " " + text : text;
-    }
-
-    camInput.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          const maxW = 900;
-          const scale = Math.min(1, maxW / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          currentPhotoData = canvas.toDataURL("image/jpeg", 0.72);
-          const preview = document.getElementById("preview");
-          preview.src = currentPhotoData;
-          preview.style.display = "block";
-          document.getElementById("saveBtn").scrollIntoView({ behavior: "smooth", block: "center" });
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
+    // Xóa ảnh
+    delEl.addEventListener('click', () => {
+      localStorage.removeItem(item.key + '_img');
+      imgEl.src = '';
+      imgEl.style.display = 'none';
+      delEl.style.display = 'none';
+      fileEl.value = '';
     });
-
-    function saveParking() {
-      if (!selectedFloor) {
-        alert("Vui lòng chọn tầng trước khi lưu!");
-        return;
-      }
-      const pillar = document.getElementById("pillarInput").value.trim();
-      const now = Date.now();
-      const record = {
-        floor: selectedFloor,
-        pillar: pillar,
-        ts: now,
-        timeText: new Date(now).toLocaleString("vi-VN"),
-        photo: currentPhotoData || ""
-      };
-      localStorage.setItem("vf7_park_current", JSON.stringify(record));
-
-      // Lưu vào lịch sử (tối đa 5 mục, không lưu ảnh trong lịch sử để nhẹ bộ nhớ)
-      let history = JSON.parse(localStorage.getItem("vf7_park_history") || "[]");
-      history.unshift({ floor: record.floor, pillar: record.pillar, timeText: record.timeText });
-      history = history.slice(0, 5);
-      localStorage.setItem("vf7_park_history", JSON.stringify(history));
-
-      // Reset form nhập
-      currentPhotoData = "";
-      camInput.value = "";
-      document.getElementById("preview").style.display = "none";
-      document.getElementById("pillarInput").value = "";
-      loadSaved();
-      loadHistory();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    function loadSaved() {
-      const raw = localStorage.getItem("vf7_park_current");
-      const statusEl = document.getElementById("currentStatus");
-      const timeEl = document.getElementById("currentTime");
-      const imgEl = document.getElementById("savedPhoto");
-
-      if (!raw) {
-        statusEl.textContent = "Chưa lưu vị trí";
-        timeEl.textContent = "";
-        imgEl.style.display = "none";
-        return;
-      }
-      const data = JSON.parse(raw);
-      statusEl.textContent = data.floor + (data.pillar ? " • " + data.pillar : "");
-      const mins = Math.max(0, Math.floor((Date.now() - data.ts) / 60000));
-      const elapsed = mins < 60 ? `${mins} phút trước` : `${Math.floor(mins / 60)}g ${mins % 60}p trước`;
-      timeEl.textContent = `Lưu lúc: ${data.timeText} (${elapsed})`;
-
-      if (data.photo) {
-        imgEl.src = data.photo;
-        imgEl.style.display = "block";
-      } else {
-        imgEl.style.display = "none";
-      }
-    }
-
-    function loadHistory() {
-      const history = JSON.parse(localStorage.getItem("vf7_park_history") || "[]");
-      const card = document.getElementById("historyCard");
-      const list = document.getElementById("historyList");
-      if (!history.length) {
-        card.style.display = "none";
-        return;
-      }
-      card.style.display = "block";
-      list.innerHTML = history.map(item => `
-        <div class="history-item">
-          <strong>${item.floor}${item.pillar ? " • " + item.pillar : ""}</strong>
-          <span style="color:#64748b;">${item.timeText}</span>
-        </div>
-      `).join("");
-    }
-
-    function clearCurrent() {
-      if (confirm("Xóa vị trí xe hiện tại?")) {
-        localStorage.removeItem("vf7_park_current");
-        loadSaved();
-      }
-    }
-
-    function clearHistory() {
-      if (confirm("Xóa toàn bộ lịch sử?")) {
-        localStorage.removeItem("vf7_park_history");
-        loadHistory();
-      }
-    }
-
-    function openModal(src) {
-      document.getElementById("modalImg").src = src;
-      document.getElementById("imgModal").style.display = "flex";
-    }
-
-    loadSaved();
-    loadHistory();
-    setInterval(loadSaved, 60000);
-  </script>
-</body>
-</html>
+  });
+})();
+</script>
+<!-- ===== KẾT THÚC PHẦN NHẮC BẢO HIỂM & ĐĂNG KIỂM ===== -->
