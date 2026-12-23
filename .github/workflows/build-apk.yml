@@ -21,14 +21,18 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
       - name: Prepare web folder
         run: |
           mkdir -p www
-          if [ -f "index.html" ]; then cp index.html www/index.html
-          elif [ -f "index-v2.html" ]; then cp index-v2.html www/index.html
-          else exit 1; fi
+          if [ -f "index.html" ]; then
+            cp index.html www/index.html
+          elif [ -f "index-v2.html" ]; then
+            cp index-v2.html www/index.html
+          else
+            echo "Khong tim thay index.html o thu muc goc repo"
+            exit 1
+          fi
 
       - name: Init Capacitor & Android
         run: |
@@ -36,6 +40,18 @@ jobs:
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/geolocation@6
           npx cap init "Mycar Note" "com.mycarnote.app" --web-dir www
           npx cap add android
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-mycar-${{ hashFiles('android/build.gradle', 'android/app/build.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-mycar-
+
+      - name: Configure Capacitor & sync Android
+        run: |
           node -e '
             const fs = require("fs");
             const p = "capacitor.config.json";
@@ -46,7 +62,7 @@ jobs:
           '
           npx cap sync android
 
-      - name: App name & Android Auto files
+      - name: Add Android Auto files, plugin & MainActivity
         run: |
           mkdir -p android/app/src/main/java/com/mycarnote/app/car android/app/src/main/res/xml
 
@@ -74,4 +90,217 @@ jobs:
             public void getSigns(PluginCall call) {
               SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
               JSObject ret = new JSObject();
-              ret.put("json", prefs.getString(KEY_SIGNS,
+              ret.put("json", prefs.getString(KEY_SIGNS, "[]"));
+              call.resolve(ret);
+            }
+
+            @PluginMethod
+            public void setSigns(PluginCall call) {
+              String json = call.getString("json", "[]");
+              SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+              prefs.edit().putString(KEY_SIGNS, json).apply();
+              call.resolve();
+            }
+          }
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/mycarnote/app/car/MycarScreen.java
+          package com.mycarnote.app.car;
+
+          import android.Manifest;
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.location.Location;
+          import android.location.LocationManager;
+          import androidx.annotation.NonNull;
+          import androidx.car.app.CarContext;
+          import androidx.car.app.CarToast;
+          import androidx.car.app.Screen;
+          import androidx.car.app.model.Action;
+          import androidx.car.app.model.ItemList;
+          import androidx.car.app.model.ListTemplate;
+          import androidx.car.app.model.Row;
+          import androidx.car.app.model.Template;
+          import androidx.core.content.ContextCompat;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.text.SimpleDateFormat;
+          import java.util.Date;
+          import java.util.Locale;
+
+          public class MycarScreen extends Screen {
+            private String lastStatus = "Chạm ô tốc độ để ghim GPS";
+
+            public MycarScreen(@NonNull CarContext carContext) {
+              super(carContext);
+            }
+
+            private Location getBestLocation() {
+              CarContext ctx = getCarContext();
+              boolean fineOk = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+              boolean coarseOk = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+              if (!fineOk && !coarseOk) return null;
+
+              LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+              if (lm == null) return null;
+              Location gps = fineOk ? lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) : null;
+              Location net = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+              if (gps != null && net != null) return gps.getTime() >= net.getTime() ? gps : net;
+              return gps != null ? gps : net;
+            }
+
+            private void saveSpeedSign(int kmh) {
+              CarContext ctx = getCarContext();
+              Location loc = getBestLocation();
+              SharedPreferences prefs = ctx.getSharedPreferences(MycarPrefsPlugin.PREFS_NAME, Context.MODE_PRIVATE);
+
+              double lat = loc != null ? loc.getLatitude() : prefs.getFloat("last_lat", 0f);
+              double lng = loc != null ? loc.getLongitude() : prefs.getFloat("last_lng", 0f);
+              if (loc != null) prefs.edit().putFloat("last_lat", (float) lat).putFloat("last_lng", (float) lng).apply();
+
+              JSONArray arr;
+              try { arr = new JSONArray(prefs.getString(MycarPrefsPlugin.KEY_SIGNS, "[]")); }
+              catch (Exception e) { arr = new JSONArray(); }
+
+              String nowStr = new SimpleDateFormat("HH:mm:ss dd/MM/yyyy", Locale.getDefault()).format(new Date());
+              JSONObject item = new JSONObject();
+              try {
+                item.put("id", "speed_" + kmh + "_" + System.currentTimeMillis());
+                item.put("label", "Tốc độ " + kmh);
+                item.put("voice", "Cảnh báo giới hạn tốc độ " + kmh + " km/h");
+                item.put("lat", lat);
+                item.put("lng", lng);
+                item.put("time", nowStr);
+              } catch (Exception ignored) {}
+
+              JSONArray next = new JSONArray();
+              next.put(item);
+              for (int i = 0; i < arr.length() && next.length() < 200; i++) next.put(arr.opt(i));
+              prefs.edit().putString(MycarPrefsPlugin.KEY_SIGNS, next.toString()).apply();
+
+              lastStatus = (loc != null)
+                ? ("Đã ghim " + kmh + " km/h (" + String.format(Locale.US, "%.4f, %.4f", lat, lng) + ")")
+                : ("Đã lưu " + kmh + " km/h (chưa có GPS mới)");
+              CarToast.makeText(ctx, lastStatus, CarToast.LENGTH_SHORT).show();
+              invalidate();
+            }
+
+            @NonNull
+            @Override
+            public Template onGetTemplate() {
+              int[] speeds = {30, 40, 50, 60, 70, 80, 90, 100, 120};
+              ItemList.Builder b = new ItemList.Builder();
+              for (int kmh : speeds) {
+                b.addItem(new Row.Builder().setTitle("Tốc độ " + kmh + " km/h").addText("Ghim cảnh báo GPS").setOnClickListener(() -> saveSpeedSign(kmh)).build());
+              }
+              return new ListTemplate.Builder().setSingleList(b.build()).setTitle("Mycar Note • " + lastStatus).setHeaderAction(Action.APP_ICON).build();
+            }
+          }
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/mycarnote/app/car/MycarCarAppService.java
+          package com.mycarnote.app.car;
+
+          import androidx.annotation.NonNull;
+          import androidx.car.app.CarAppService;
+          import androidx.car.app.Screen;
+          import androidx.car.app.Session;
+          import androidx.car.app.validation.HostValidator;
+
+          public class MycarCarAppService extends CarAppService {
+            @NonNull @Override public HostValidator createHostValidator() { return HostValidator.ALLOW_ALL_HOSTS_VALIDATOR; }
+            @NonNull @Override public Session onCreateSession() {
+              return new Session() {
+                @NonNull @Override public Screen onCreateScreen(@NonNull android.content.Intent intent) {
+                  return new MycarScreen(getCarContext());
+                }
+              };
+            }
+          }
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/mycarnote/app/MainActivity.java
+          package com.mycarnote.app;
+
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import android.os.Bundle;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+          import com.mycarnote.app.car.MycarPrefsPlugin;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              registerPlugin(MycarPrefsPlugin.class);
+              super.onCreate(savedInstanceState);
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                String[] perms = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.CAMERA};
+                List<String> missing = new ArrayList<>();
+                for (String p : perms) if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
+                if (!missing.isEmpty()) ActivityCompat.requestPermissions(this, missing.toArray(new String[0]), 1001);
+              }
+            }
+          }
+          EOF
+
+          python3 - << 'PY'
+          from pathlib import Path
+          import re
+
+          strings_p = Path("android/app/src/main/res/values/strings.xml")
+          s = strings_p.read_text(encoding="utf-8")
+          s = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">Mycar Note</string>', s)
+          s = re.sub(r'<string name="title_activity_main">.*?</string>', '<string name="title_activity_main">Mycar Note</string>', s)
+          s = re.sub(r'<string name="custom_url_scheme">.*?</string>', '<string name="custom_url_scheme">mycarnote</string>', s)
+          strings_p.write_text(s, encoding="utf-8")
+
+          gradle_p = Path("android/app/build.gradle")
+          g = gradle_p.read_text(encoding="utf-8")
+          dep = '    implementation "androidx.car.app:app-projected:1.4.0"'
+          if dep not in g:
+              g = g.replace("dependencies {", "dependencies {\n" + dep, 1)
+              gradle_p.write_text(g, encoding="utf-8")
+
+          man_p = Path("android/app/src/main/AndroidManifest.xml")
+          xml = man_p.read_text(encoding="utf-8")
+          perms = [
+              '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+              '<uses-permission android:name="android.permission.CAMERA" />',
+          ]
+          missing = [p for p in perms if p not in xml]
+          if missing:
+              xml = re.sub(r'(<manifest[^>]*>\s*)', r'\1' + "\n    ".join(missing) + "\n\n", xml, count=1)
+          if 'android.hardware.camera' not in xml:
+              xml = re.sub(r'(<application[\s>])', '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n\n    \\1', xml, count=1)
+          if 'com.google.android.gms.car.application' not in xml:
+              meta = '        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />\n\n'
+              xml = re.sub(r'(<activity[\s>])', meta + r'\1', xml, count=1) if re.search(r'<activity[\s>]', xml) else re.sub(r'(<application[^>]*>\s*)', r'\1' + meta, xml, count=1)
+          if 'MycarCarAppService' not in xml:
+              svc = (
+                  '        <service android:name=".car.MycarCarAppService" android:exported="true">\n'
+                  '            <intent-filter><action android:name="androidx.car.app.CarAppService" /></intent-filter>\n'
+                  '        </service>\n'
+              )
+              xml = xml.replace("</application>", svc + "    </application>", 1)
+          man_p.write_text(xml, encoding="utf-8")
+          PY
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mycar-note-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
