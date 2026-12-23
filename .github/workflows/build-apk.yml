@@ -47,8 +47,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-mycar-${{ hashFiles('android/build.gradle', 'android/app/build.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: gradle-${{ runner.os }}-mycar-
+          key: gradle-${{ runner.os }}-mycar-v2-${{ hashFiles('android/build.gradle', 'android/app/build.gradle', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-mycar-v2-
 
       - name: Configure Capacitor & sync Android
         run: |
@@ -269,11 +270,11 @@ jobs:
 
           gradle_p = Path("android/app/build.gradle")
           g = gradle_p.read_text(encoding="utf-8")
-          dep = '    implementation "androidx.car.app:app-projected:1.4.0"'
-          if dep not in g:
+          dep = "    implementation 'androidx.car.app:app-projected:1.4.0'"
+          if "androidx.car.app:app-projected" not in g:
               g_new, n = re.subn(r'(dependencies\s*\{)', r'\1\n' + dep, g, count=1)
               if n == 0:
-                  g_new = g + '\n\ndependencies {\n' + dep + '\n}\n'
+                  raise RuntimeError("Khong tim thay khoi dependencies trong android/app/build.gradle")
               gradle_p.write_text(g_new, encoding="utf-8")
 
           man_p = Path("android/app/src/main/AndroidManifest.xml")
