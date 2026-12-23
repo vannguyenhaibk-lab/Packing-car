@@ -1,89 +1,921 @@
-name: Build Android APK
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VinFast VF 7 - Vị trí & Cảnh báo</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #2563eb;
+      --accent-2: #16a34a;
+      --border: #334155;
+      --danger: #ef4444;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+      padding-bottom: 52px;
+    }
+    .app { max-width: 560px; margin: 0 auto; }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    header h1 { font-size: 18px; margin: 0; }
+    .badge {
+      font-size: 12px;
+      background: rgba(37, 99, 235, 0.2);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 10px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card h2 { font-size: 15px; margin: 0 0 10px; }
+    .floor-grid, .sign-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .sign-grid { grid-template-columns: repeat(2, 1fr); }
+    .floor-btn, .sign-btn {
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .floor-btn.selected {
+      background: var(--accent-2);
+      border-color: var(--accent-2);
+      color: #fff;
+    }
+    .floor-btn.wide { grid-column: span 2; }
+    .note-input, input[type="date"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    .cam-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #020617;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      min-height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video { width: 100%; max-height: 280px; object-fit: cover; display: none; }
+    video.active { display: block; }
+    .cam-hint { color: var(--muted); font-size: 13px; padding: 16px; text-align: center; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .btn {
+      flex: 1;
+      min-width: 110px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: none;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+      text-align: center;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn.save { background: var(--accent-2); }
+    .btn.secondary { background: #334155; }
+    .btn.pin { background: var(--amber); }
+    .btn.danger { background: var(--danger); flex: 0 0 auto; }
+    .btn.disabled { opacity: 0.45; pointer-events: none; }
+    .gps-box {
+      font-size: 13px;
+      color: #cbd5e1;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+    }
+    .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .photo-item {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #020617;
+      aspect-ratio: 4 / 3;
+    }
+    .photo-item img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+    .photo-del {
+      position: absolute; top: 4px; right: 4px; width: 22px; height: 22px;
+      border-radius: 999px; border: none; background: rgba(15, 23, 42, 0.85);
+      color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .preview-img { width: 100%; max-height: 280px; object-fit: cover; border-radius: 10px; display: none; cursor: pointer; }
+    .preview-img.active { display: block; }
+    .saved-box { font-size: 14px; line-height: 1.5; color: #e2e8f0; }
+    .status {
+      padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
+      margin-bottom: 10px; background: #0f172a; color: var(--muted);
+    }
+    .status.ok { background: rgba(22, 163, 74, 0.2); color: #86efac; }
+    .status.warn { background: rgba(234, 179, 8, 0.2); color: #fde047; }
+    .status.danger { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .sign-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .sign-item {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .sign-item small { color: var(--muted); display: block; }
+    .sign-item-actions { display: flex; gap: 6px; }
+    .mini-btn {
+      padding: 6px 10px; border-radius: 8px; border: none; font-size: 12px; font-weight: 700;
+      color: #fff; background: var(--accent); text-decoration: none; cursor: pointer;
+    }
+    .mini-btn.del { background: var(--danger); }
+    /* Banner cảnh báo gần biển báo */
+    #road-banner {
+      position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 998;
+      background: #7f1d1d; color: #fff; border: 1px solid #fca5a5;
+      border-radius: 14px; padding: 12px 14px; display: none;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    #road-banner.show { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    #road-banner button {
+      border: none; border-radius: 8px; padding: 6px 10px; font-weight: 700; cursor: pointer;
+      background: #fff; color: #7f1d1d;
+    }
+    /* Modal lên kính */
+    #window-modal {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 999;
+    }
+    #window-modal.show { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 360px; background: #fff; color: #0f172a;
+      border-radius: 18px; padding: 20px; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,0.4);
+    }
+    .modal-card h3 { margin: 0 0 8px; font-size: 18px; }
+    .modal-card p { margin: 0 0 16px; font-size: 16px; font-weight: 600; color: #1e293b; }
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-actions button { border: none; border-radius: 12px; padding: 11px 14px; font-weight: 700; font-size: 14px; cursor: pointer; }
+    #btn-replay { background: #e2e8f0; color: #0f172a; }
+    #btn-close-modal { background: var(--accent); color: #fff; flex: 1; }
+    #img-modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.92);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1000;
+    }
+    #img-modal.show { display: flex; }
+    #img-modal img { max-width: 100%; max-height: 88vh; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>VinFast VF 7</h1>
+      <span class="badge">Cảnh báo + Chia sẻ</span>
+    </header>
 
-on:
-  push:
-    branches: [ main ]
-    paths:
-      - 'index.html'
-      - 'index-v2.html'
-      - '.github/workflows/build-apk.yml'
-  workflow_dispatch:
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="park">Vị trí xe</button>
+      <button type="button" class="tab-btn" data-tab="signs">Biển cảnh báo</button>
+      <button type="button" class="tab-btn" data-tab="docs">Giấy tờ</button>
+    </div>
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+    <!-- TAB 1: VỊ TRÍ XE -->
+    <section id="tab-park" class="panel active">
+      <div class="card">
+        <h2>1. Chọn tầng / khu vực (tự bật camera sau)</h2>
+        <div class="floor-grid" id="floor-grid"></div>
+        <input type="text" id="park-note" class="note-input" placeholder="Ghi chú thêm (vd: gần thang máy, cột B12...)" />
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+        <div class="cam-wrap">
+          <video id="cam-video" playsinline autoplay muted></video>
+          <div id="cam-hint" class="cam-hint">Chọn tầng để tự mở camera sau hoặc bấm Bổ sung ảnh.</div>
+        </div>
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
+        <div class="actions">
+          <button type="button" class="btn secondary" id="btn-snap">Chụp thêm</button>
+          <label class="btn secondary">
+            Bổ sung ảnh
+            <input type="file" id="park-file" accept="image/*" capture="environment" multiple hidden />
+          </label>
+        </div>
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
+        <div id="draft-photos-wrap" style="display:none;margin-top:8px;">
+          <div style="font-size:12px;color:#94a3b8;">Ảnh chờ lưu (không xóa ảnh cũ):</div>
+          <div class="photo-grid" id="draft-photos"></div>
+        </div>
 
-      - name: Prepare web folder
-        run: |
-          mkdir -p www
-          if [ -f "index.html" ]; then
-            cp index.html www/index.html
-          elif [ -f "index-v2.html" ]; then
-            cp index-v2.html www/index.html
-          else
-            echo "Khong tim thay index.html o thu muc goc repo"
-            exit 1
-          fi
+        <div class="gps-box" id="gps-status">Vị trí ghim: Chưa có tọa độ.</div>
+        <div class="actions">
+          <button type="button" class="btn pin" id="btn-pin-gps">Ghim vị trí</button>
+          <a id="btn-open-maps" class="btn disabled" href="#" target="_blank" rel="noopener">Mở Maps</a>
+        </div>
 
-      - name: Init Capacitor & add Android
-        run: |
-          npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/geolocation@6
-          npx cap init "Vi tri xe" "com.vitrixe.app" --web-dir www
-          npx cap add android
+        <div class="actions">
+          <button type="button" class="btn" id="btn-share-park">Chia sẻ vị trí + tầng</button>
+          <button type="button" class="btn secondary" id="btn-copy-park">Copy tin nhắn</button>
+        </div>
 
-      - name: Configure Capacitor HTTPS scheme
-        run: |
-          node -e '
-            const fs = require("fs");
-            const p = "capacitor.config.json";
-            const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
-            cfg.server = Object.assign({}, cfg.server, { androidScheme: "https" });
-            fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
-          '
-          npx cap sync android
+        <div class="actions">
+          <button type="button" class="btn save" id="btn-save-park">Lưu vị trí xe</button>
+        </div>
+      </div>
 
-      - name: Add Location permissions to AndroidManifest
-        run: |
-          node -e '
-            const fs = require("fs");
-            const p = "android/app/src/main/AndroidManifest.xml";
-            let xml = fs.readFileSync(p, "utf8");
-            const perms = [
-              "android.permission.ACCESS_COARSE_LOCATION",
-              "android.permission.ACCESS_FINE_LOCATION"
-            ].filter(perm => !xml.includes(perm))
-             .map(perm => `    <uses-permission android:name="${perm}" />`)
-             .join("\n");
-            if (perms) {
-              xml = xml.replace("<application", `${perms}\n\n    <application`);
-              fs.writeFileSync(p, xml);
+      <div class="card">
+        <h2>Vị trí đã lưu</h2>
+        <div id="park-summary" class="saved-box">Chưa có dữ liệu.</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BIỂN CẢNH BÁO GPS -->
+    <section id="tab-signs" class="panel">
+      <div class="card">
+        <h2>Chọn nhanh biển cảnh báo (tự ghim GPS)</h2>
+        <div class="sign-grid" id="sign-grid"></div>
+        <label style="font-size:13px;color:#cbd5e1;display:block;margin-bottom:4px;">Bán kính cảnh báo khi đi gần:</label>
+        <select id="alert-radius">
+          <option value="120">120 mét</option>
+          <option value="180" selected>180 mét</option>
+          <option value="300">300 mét</option>
+          <option value="500">500 mét</option>
+        </select>
+        <div class="status" id="watch-status">Đang theo dõi vị trí: chờ bật GPS</div>
+        <div class="actions">
+          <button type="button" class="btn" id="btn-toggle-watch">Bật/Tắt theo dõi gần</button>
+          <button type="button" class="btn secondary" id="btn-check-now">Kiểm tra ngay</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Danh sách cảnh báo đã thu thập</h2>
+        <div id="sign-list" class="sign-list">Chưa có biển cảnh báo nào.</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: GIẤY TỜ & BIỂN SỐ -->
+    <section id="tab-docs" class="panel">
+      <div class="card">
+        <h2>Bảo hiểm trách nhiệm dân sự (TNDS)</h2>
+        <div id="ins-status" class="status">Chưa đặt ngày hết hạn</div>
+        <input type="date" id="ins-date" />
+        <div class="actions">
+          <label class="btn">
+            Đính kèm ảnh bảo hiểm
+            <input type="file" id="ins-file" accept="image/*" hidden />
+          </label>
+          <button type="button" class="btn danger" id="ins-del" style="display:none;">Xóa ảnh</button>
+        </div>
+        <img id="ins-img" class="preview-img" alt="Ảnh bảo hiểm TNDS" style="margin-top:10px;" />
+      </div>
+
+      <div class="card">
+        <h2>Lịch đăng kiểm</h2>
+        <div id="reg-status" class="status">Chưa đặt ngày hết hạn</div>
+        <input type="date" id="reg-date" />
+        <div class="actions">
+          <label class="btn">
+            Đính kèm ảnh đăng kiểm
+            <input type="file" id="reg-file" accept="image/*" hidden />
+          </label>
+          <button type="button" class="btn danger" id="reg-del" style="display:none;">Xóa ảnh</button>
+        </div>
+        <img id="reg-img" class="preview-img" alt="Ảnh đăng kiểm" style="margin-top:10px;" />
+      </div>
+
+      <div class="card">
+        <h2>Luận biển số xe (tham khảo)</h2>
+        <input type="text" id="plate-input" class="note-input" placeholder="Nhập biển số (vd: 30K-123.45)" />
+        <button type="button" class="btn" id="btn-calc-plate" style="width:100%;">Tính nút & luận nhanh</button>
+        <div id="plate-result" class="saved-box" style="margin-top:10px;">Chưa nhập biển số.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- BANNER CẢNH BÁO KHI ĐI GẦN -->
+  <div id="road-banner">
+    <div id="road-banner-text">Cảnh báo phía trước</div>
+    <button type="button" id="btn-hide-banner">Tắt</button>
+  </div>
+
+  <!-- MODAL LÊN KÍNH -->
+  <div id="window-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>Nhắc kiểm tra xe</h3>
+      <p id="window-msg">Bạn đã lên hết kính chưa</p>
+      <div class="modal-actions">
+        <button type="button" id="btn-replay">Đọc lại</button>
+        <button type="button" id="btn-close-modal">Đã rõ</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="img-modal">
+    <img id="img-modal-src" alt="Xem ảnh phóng to" />
+  </div>
+
+  <script>
+    (function () {
+      const WINDOW_MSG = 'Bạn đã lên hết kính chưa';
+      const FLOORS = ['B1','B2','B3','B4','T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','Ngoài trời'];
+      const SIGNS = [
+        { id: 'pothole', label: 'Ổ gà', voice: 'Cảnh báo phía trước có ổ gà' },
+        { id: 'flood', label: 'Ngập nước', voice: 'Cảnh báo đoạn đường dễ ngập nước' },
+        { id: 'speed', label: 'Bắn tốc độ', voice: 'Cảnh báo khu vực có bắn tốc độ' },
+        { id: 'camera', label: 'Camera phạt nguội', voice: 'Cảnh báo có camera phạt nguội' },
+        { id: 'narrow', label: 'Đường hẹp', voice: 'Cảnh báo đoạn đường hẹp' },
+        { id: 'bump', label: 'Gờ / Dốc cao', voice: 'Cảnh báo có gờ giảm tốc hoặc dốc cao' }
+      ];
+
+      // Tab
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      // IndexedDB ảnh
+      const DB_NAME = 'vf7_media_db';
+      const STORE = 'photos';
+      let dbPromise = null;
+      function openMediaDb() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise(resolve => {
+          try {
+            if (!('indexedDB' in window)) return resolve(null);
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = () => {
+              if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        });
+        return dbPromise;
+      }
+      async function idbGet(key) {
+        const db = await openMediaDb();
+        if (!db) { try { return JSON.parse(localStorage.getItem('idb_' + key) || 'null'); } catch (_) { return null; } }
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction(STORE, 'readonly');
+            const req = tx.objectStore(STORE).get(key);
+            req.onsuccess = () => resolve(req.result ?? null);
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        });
+      }
+      async function idbSet(key, val) {
+        const db = await openMediaDb();
+        if (!db) { try { localStorage.setItem('idb_' + key, JSON.stringify(val)); return true; } catch (_) { return false; } }
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction(STORE, 'readwrite');
+            tx.objectStore(STORE).put(val, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) { resolve(false); }
+        });
+      }
+      async function idbDel(key) {
+        const db = await openMediaDb();
+        if (!db) { try { localStorage.removeItem('idb_' + key); } catch (_) {} return; }
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction(STORE, 'readwrite');
+            tx.objectStore(STORE).delete(key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch (_) { resolve(); }
+        });
+      }
+
+      // Xem ảnh
+      const imgModal = document.getElementById('img-modal');
+      const imgModalSrc = document.getElementById('img-modal-src');
+      imgModal.addEventListener('click', () => imgModal.classList.remove('show'));
+      function openPhotoModal(src) {
+        if (!src) return;
+        imgModalSrc.src = src;
+        imgModal.classList.add('show');
+      }
+
+      function compressImage(file, maxW, quality, cb) {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            cb(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // Giọng nói tiếng Việt
+      function speakVietnamese(text) {
+        try {
+          if (!('speechSynthesis' in window)) return;
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'vi-VN';
+          const voices = window.speechSynthesis.getVoices();
+          const vi = voices.find(v => /vi/i.test(v.lang));
+          if (vi) utter.voice = vi;
+          window.speechSynthesis.speak(utter);
+        } catch (_) {}
+      }
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.getVoices();
+          window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+        } catch (_) {}
+      }
+
+      // Modal lên kính
+      function showWindowAlert() {
+        document.getElementById('window-msg').textContent = WINDOW_MSG;
+        document.getElementById('window-modal').classList.add('show');
+        speakVietnamese(WINDOW_MSG);
+      }
+      document.getElementById('btn-replay').addEventListener('click', () => speakVietnamese(WINDOW_MSG));
+      document.getElementById('btn-close-modal').addEventListener('click', () => {
+        try { window.speechSynthesis?.cancel(); } catch (_) {}
+        document.getElementById('window-modal').classList.remove('show');
+      });
+
+      // GPS & Google Maps
+      const gpsStatus = document.getElementById('gps-status');
+      const btnOpenMaps = document.getElementById('btn-open-maps');
+      function loadSavedGps() {
+        try { return JSON.parse(localStorage.getItem('vf7_gps') || 'null'); } catch (_) { return null; }
+      }
+      function renderGpsUi(gps) {
+        if (gps && typeof gps.lat === 'number' && typeof gps.lng === 'number') {
+          const url = `https://www.google.com/maps?q=${gps.lat},${gps.lng}`;
+          gpsStatus.textContent = `Đã ghim: ${gps.lat.toFixed(6)}, ${gps.lng.toFixed(6)} (${gps.time || ''})`;
+          btnOpenMaps.href = url;
+          btnOpenMaps.classList.remove('disabled');
+        } else {
+          gpsStatus.textContent = 'Vị trí ghim: Chưa có tọa độ (bấm Ghim vị trí khi ra ngoài hoặc cấp quyền Vị trí).';
+          btnOpenMaps.href = '#';
+          btnOpenMaps.classList.add('disabled');
+        }
+      }
+      renderGpsUi(loadSavedGps());
+
+      function pinCurrentLocation(silent) {
+        try {
+          if (!navigator.geolocation) {
+            if (!silent) gpsStatus.textContent = 'Thiết bị không hỗ trợ định vị.';
+            return;
+          }
+          if (!silent) gpsStatus.textContent = 'Đang lấy tọa độ GPS...';
+          navigator.geolocation.getCurrentPosition(
+            pos => {
+              const gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, time: new Date().toLocaleTimeString('vi-VN') };
+              localStorage.setItem('vf7_gps', JSON.stringify(gps));
+              renderGpsUi(gps);
+              renderParkSummary();
+            },
+            () => {
+              if (!silent && !loadSavedGps()) {
+                gpsStatus.textContent = 'Không lấy được tọa độ (bật Vị trí/GPS hoặc thử ngoài trời).';
+              }
+            },
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
+          );
+        } catch (_) {}
+      }
+      document.getElementById('btn-pin-gps').addEventListener('click', () => pinCurrentLocation(false));
+
+      // Chia sẻ nhanh vị trí + tầng
+      function buildShareText() {
+        const floor = localStorage.getItem('vf7_floor') || 'Chưa chọn tầng';
+        const note = (document.getElementById('park-note').value || localStorage.getItem('vf7_park_note') || '').trim();
+        const time = localStorage.getItem('vf7_park_time') || '';
+        const gps = loadSavedGps();
+        const maps = gps ? `https://www.google.com/maps?q=${gps.lat},${gps.lng}` : 'Chưa có tọa độ GPS';
+        return [
+          `VinFast VF 7 - Tầng/Khu: ${floor}`,
+          note ? `Ghi chú: ${note}` : null,
+          time ? `Lưu lúc: ${time}` : null,
+          `Maps: ${maps}`
+        ].filter(Boolean).join('\n');
+      }
+
+      document.getElementById('btn-share-park').addEventListener('click', async () => {
+        const text = buildShareText();
+        if (navigator.share) {
+          try { await navigator.share({ title: 'Vị trí xe VinFast VF 7', text }); return; } catch (_) {}
+        }
+        try { await navigator.clipboard?.writeText(text); alert('Đã copy nội dung chia sẻ.'); } catch (_) { alert(text); }
+      });
+
+      document.getElementById('btn-copy-park').addEventListener('click', async () => {
+        const text = buildShareText();
+        try { await navigator.clipboard?.writeText(text); alert('Đã copy vị trí + tầng.'); } catch (_) { alert(text); }
+      });
+
+      // Camera sau (không gọi khi chọn tầng)
+      const video = document.getElementById('cam-video');
+      const camHint = document.getElementById('cam-hint');
+      let stream = null;
+      async function startRearCamera() {
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+          stopCamera();
+          await new Promise(r => setTimeout(r, 120));
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+          video.srcObject = stream;
+          video.classList.add('active');
+          camHint.style.display = 'none';
+        } catch (_) {
+          camHint.style.display = 'block';
+          camHint.textContent = 'Không mở được camera trực tiếp — dùng nút Bổ sung ảnh.';
+        }
+      }
+      function stopCamera() {
+        try { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } video.classList.remove('active'); } catch (_) {}
+      }
+      function captureFrame() {
+        try {
+          if (!stream || !video.videoWidth) return null;
+          const c = document.createElement('canvas');
+          const scale = Math.min(1, 900 / video.videoWidth);
+          c.width = Math.round(video.videoWidth * scale);
+          c.height = Math.round(video.videoHeight * scale);
+          c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+          return c.toDataURL('image/jpeg', 0.75);
+        } catch (_) { return null; }
+      }
+
+      // Ảnh đỗ xe
+      let savedPhotos = [];
+      let draftPhotos = [];
+      const draftWrap = document.getElementById('draft-photos-wrap');
+      const draftGrid = document.getElementById('draft-photos');
+      function renderDraftPhotos() {
+        if (!draftPhotos.length) { draftWrap.style.display = 'none'; draftGrid.innerHTML = ''; return; }
+        draftWrap.style.display = 'block';
+        draftGrid.innerHTML = '';
+        draftPhotos.forEach((src, idx) => {
+          const item = document.createElement('div');
+          item.className = 'photo-item';
+          const img = document.createElement('img');
+          img.src = src; img.alt = `Ảnh mới ${idx + 1}`;
+          img.addEventListener('click', () => openPhotoModal(src));
+          const del = document.createElement('button');
+          del.type = 'button'; del.className = 'photo-del'; del.textContent = '×';
+          del.addEventListener('click', () => { draftPhotos.splice(idx, 1); renderDraftPhotos(); });
+          item.append(img, del);
+          draftGrid.appendChild(item);
+        });
+      }
+
+      let selectedFloor = localStorage.getItem('vf7_floor') || '';
+      const floorGrid = document.getElementById('floor-grid');
+      FLOORS.forEach(f => {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.textContent = f;
+        btn.className = 'floor-btn' + (f === 'Ngoài trời' ? ' wide' : '') + (f === selectedFloor ? ' selected' : '');
+        btn.addEventListener('click', () => {
+          selectedFloor = f;
+          document.querySelectorAll('.floor-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          startRearCamera();
+        });
+        floorGrid.appendChild(btn);
+      });
+
+      const parkNote = document.getElementById('park-note');
+      const parkSummary = document.getElementById('park-summary');
+      parkNote.value = localStorage.getItem('vf7_park_note') || '';
+
+      function renderParkSummary() {
+        const floor = localStorage.getItem('vf7_floor');
+        const note = localStorage.getItem('vf7_park_note') || '';
+        const time = localStorage.getItem('vf7_park_time') || '';
+        const gps = loadSavedGps();
+        if (!floor && !savedPhotos.length && !gps) { parkSummary.textContent = 'Chưa có dữ liệu.'; return; }
+        parkSummary.innerHTML = '';
+        const info = document.createElement('div');
+        info.innerHTML = `<div><strong>Tầng/Khu:</strong> ${floor || 'Chưa chọn'}</div><div><strong>Ghi chú:</strong> ${note || '—'}</div><div><strong>Thời gian:</strong> ${time || '—'}</div>`;
+        parkSummary.appendChild(info);
+        if (gps) {
+          const a = document.createElement('a');
+          a.href = `https://www.google.com/maps?q=${gps.lat},${gps.lng}`;
+          a.target = '_blank'; a.rel = 'noopener'; a.style.color = '#93c5fd';
+          a.textContent = 'Mở vị trí đã ghim trên Google Maps';
+          parkSummary.appendChild(a);
+        }
+        if (savedPhotos.length) {
+          const grid = document.createElement('div'); grid.className = 'photo-grid';
+          savedPhotos.forEach((src, i) => {
+            const item = document.createElement('div'); item.className = 'photo-item';
+            const img = document.createElement('img'); img.src = src; img.alt = `Ảnh xe ${i + 1}`;
+            img.addEventListener('click', () => openPhotoModal(src));
+            item.appendChild(img); grid.appendChild(item);
+          });
+          parkSummary.appendChild(grid);
+        }
+      }
+
+      async function initParkPhotos() {
+        const fromDb = await idbGet('vf7_park_photos');
+        if (Array.isArray(fromDb) && fromDb.length) savedPhotos = fromDb;
+        else {
+          try {
+            const legacyArr = JSON.parse(localStorage.getItem('vf7_park_photos') || '[]');
+            const legacyOne = localStorage.getItem('vf7_park_photo');
+            savedPhotos = Array.isArray(legacyArr) && legacyArr.length ? legacyArr : (legacyOne ? [legacyOne] : []);
+            if (savedPhotos.length) await idbSet('vf7_park_photos', savedPhotos);
+          } catch (_) { savedPhotos = []; }
+        }
+        renderParkSummary();
+      }
+      initParkPhotos();
+
+      document.getElementById('btn-snap').addEventListener('click', () => {
+        const frame = captureFrame();
+        if (!frame) { alert('Camera chưa mở. Hãy chọn tầng hoặc dùng Bổ sung ảnh.'); return; }
+        draftPhotos.push(frame); renderDraftPhotos();
+      });
+
+      document.getElementById('park-file').addEventListener('change', e => {
+        Array.from(e.target.files || []).forEach(file => {
+          compressImage(file, 900, 0.75, dataUrl => { draftPhotos.push(dataUrl); renderDraftPhotos(); });
+        });
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-save-park').addEventListener('click', async () => {
+        const frame = captureFrame();
+        const merged = savedPhotos.concat(draftPhotos);
+        if (frame) merged.push(frame);
+        const nowStr = new Date().toLocaleString('vi-VN');
+        if (selectedFloor) localStorage.setItem('vf7_floor', selectedFloor);
+        localStorage.setItem('vf7_park_note', parkNote.value.trim());
+        localStorage.setItem('vf7_park_time', nowStr);
+        const ok = await idbSet('vf7_park_photos', merged);
+        if (ok) { savedPhotos = merged; draftPhotos = []; renderDraftPhotos(); }
+        else alert('Không lưu thêm được ảnh mới (ảnh cũ vẫn được giữ).');
+        stopCamera(); renderParkSummary(); showWindowAlert();
+      });
+
+      // Biển cảnh báo GPS & cảnh báo khi đi gần
+      const signGrid = document.getElementById('sign-grid');
+      const signListEl = document.getElementById('sign-list');
+      const radiusEl = document.getElementById('alert-radius');
+      const watchStatus = document.getElementById('watch-status');
+      const banner = document.getElementById('road-banner');
+      const bannerText = document.getElementById('road-banner-text');
+      const lastAlertMap = {};
+      let watchId = null;
+
+      function loadSigns() {
+        try { return JSON.parse(localStorage.getItem('vf7_road_signs') || '[]'); } catch (_) { return []; }
+      }
+      function saveSigns(arr) {
+        localStorage.setItem('vf7_road_signs', JSON.stringify(arr));
+      }
+      function distanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = d => d * Math.PI / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      }
+
+      function renderSigns() {
+        const list = loadSigns();
+        if (!list.length) { signListEl.textContent = 'Chưa có biển cảnh báo nào.'; return; }
+        signListEl.innerHTML = '';
+        list.forEach((item, idx) => {
+          const row = document.createElement('div'); row.className = 'sign-item';
+          const info = document.createElement('div');
+          info.innerHTML = `<strong>${item.label}</strong><small>${item.lat.toFixed(5)}, ${item.lng.toFixed(5)} • ${item.time}</small>`;
+          const actions = document.createElement('div'); actions.className = 'sign-item-actions';
+          const mapLink = document.createElement('a'); mapLink.className = 'mini-btn'; mapLink.textContent = 'Maps';
+          mapLink.href = `https://www.google.com/maps?q=${item.lat},${item.lng}`; mapLink.target = '_blank'; mapLink.rel = 'noopener';
+          const del = document.createElement('button'); del.type = 'button'; del.className = 'mini-btn del'; del.textContent = 'Xóa';
+          del.addEventListener('click', () => {
+            const next = loadSigns(); next.splice(idx, 1); saveSigns(next); renderSigns();
+          });
+          actions.append(mapLink, del); row.append(info, actions); signListEl.appendChild(row);
+        });
+      }
+      renderSigns();
+
+      function checkNearbySigns(lat, lng) {
+        const radius = Number(radiusEl.value || 180);
+        const list = loadSigns();
+        const now = Date.now();
+        for (const s of list) {
+          const d = distanceMeters(lat, lng, s.lat, s.lng);
+          if (d <= radius) {
+            const last = lastAlertMap[s.id] || 0;
+            if (now - last > 180000) { // chống lặp lại trong 3 phút
+              lastAlertMap[s.id] = now;
+              const msg = `${s.voice}, cách khoảng ${Math.round(d)} mét`;
+              bannerText.textContent = `⚠️ ${msg}`;
+              banner.classList.add('show');
+              speakVietnamese(msg);
+              break;
             }
-          '
+          }
+        }
+      }
 
-      - name: Build Debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+      function addRoadSign(sign) {
+        if (!navigator.geolocation) { alert('Thiết bị không hỗ trợ GPS.'); return; }
+        watchStatus.textContent = `Đang lấy GPS để lưu "${sign.label}"...`;
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            const list = loadSigns();
+            list.unshift({
+              id: sign.id + '_' + Date.now(),
+              label: sign.label,
+              voice: sign.voice,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              time: new Date().toLocaleString('vi-VN')
+            });
+            saveSigns(list);
+            renderSigns();
+            watchStatus.textContent = `Đã lưu cảnh báo "${sign.label}" tại vị trí hiện tại.`;
+            speakVietnamese(`Đã lưu cảnh báo ${sign.label}`);
+          },
+          () => { watchStatus.textContent = 'Không lấy được GPS để lưu biển cảnh báo.'; },
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+        );
+      }
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: vi-tri-xe-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+      SIGNS.forEach(s => {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'sign-btn'; btn.textContent = s.label;
+        btn.addEventListener('click', () => addRoadSign(s));
+        signGrid.appendChild(btn);
+      });
+
+      function startWatch() {
+        if (!navigator.geolocation || watchId !== null) return;
+        watchId = navigator.geolocation.watchPosition(
+          pos => {
+            watchStatus.className = 'status ok';
+            watchStatus.textContent = `Đang theo dõi (${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)})`;
+            checkNearbySigns(pos.coords.latitude, pos.coords.longitude);
+          },
+          () => {
+            watchStatus.className = 'status warn';
+            watchStatus.textContent = 'Tạm dừng GPS (hãy bật Vị trí khi di chuyển).';
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+        );
+      }
+      function stopWatch() {
+        if (watchId !== null) { navigator.geolocation?.clearWatch(watchId); watchId = null; }
+        watchStatus.className = 'status';
+        watchStatus.textContent = 'Đã tắt theo dõi gần.';
+      }
+      document.getElementById('btn-toggle-watch').addEventListener('click', () => {
+        if (watchId !== null) stopWatch(); else startWatch();
+      });
+      document.getElementById('btn-check-now').addEventListener('click', () => {
+        navigator.geolocation?.getCurrentPosition(
+          pos => checkNearbySigns(pos.coords.latitude, pos.coords.longitude),
+          () => alert('Không lấy được GPS hiện tại.'),
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      });
+      document.getElementById('btn-hide-banner').addEventListener('click', () => banner.classList.remove('show'));
+      startWatch();
+
+      // Giấy tờ
+      const DOCS = [
+        { key: 'vf7_ins', dateId: 'ins-date', fileId: 'ins-file', imgId: 'ins-img', statusId: 'ins-status', delId: 'ins-del', label: 'bảo hiểm TNDS' },
+        { key: 'vf7_reg', dateId: 'reg-date', fileId: 'reg-file', imgId: 'reg-img', statusId: 'reg-status', delId: 'reg-del', label: 'đăng kiểm' }
+      ];
+      function updateDocStatus(el, dateStr, label) {
+        el.className = 'status';
+        if (!dateStr) { el.textContent = 'Chưa đặt ngày hết hạn ' + label; return; }
+        const today = new Date(); today.setHours(0,0,0,0);
+        const days = Math.ceil((new Date(dateStr + 'T00:00:00') - today) / 86400000);
+        if (days < 0) { el.classList.add('danger'); el.textContent = `Đã quá hạn ${Math.abs(days)} ngày (${dateStr})`; }
+        else if (days <= 7) { el.classList.add('danger'); el.textContent = `Sắp hết hạn: còn ${days} ngày (${dateStr})`; }
+        else if (days <= 30) { el.classList.add('warn'); el.textContent = `Cần chuẩn bị: còn ${days} ngày (${dateStr})`; }
+        else { el.classList.add('ok'); el.textContent = `Còn hạn ${days} ngày (đến ${dateStr})`; }
+      }
+      DOCS.forEach(async d => {
+        const dateEl = document.getElementById(d.dateId), fileEl = document.getElementById(d.fileId);
+        const imgEl = document.getElementById(d.imgId), statusEl = document.getElementById(d.statusId), delEl = document.getElementById(d.delId);
+        const savedDate = localStorage.getItem(d.key + '_date') || '';
+        dateEl.value = savedDate; updateDocStatus(statusEl, savedDate, d.label);
+        let savedImg = await idbGet(d.key + '_img');
+        if (!savedImg) { savedImg = localStorage.getItem(d.key + '_img') || ''; if (savedImg) await idbSet(d.key + '_img', savedImg); }
+        if (savedImg) { imgEl.src = savedImg; imgEl.classList.add('active'); delEl.style.display = 'inline-block'; imgEl.addEventListener('click', () => openPhotoModal(imgEl.src)); }
+        dateEl.addEventListener('change', () => { localStorage.setItem(d.key + '_date', dateEl.value); updateDocStatus(statusEl, dateEl.value, d.label); });
+        fileEl.addEventListener('change', () => {
+          const file = fileEl.files?.[0]; if (!file) return;
+          compressImage(file, 950, 0.78, async dataUrl => {
+            if (await idbSet(d.key + '_img', dataUrl)) { imgEl.src = dataUrl; imgEl.classList.add('active'); delEl.style.display = 'inline-block'; }
+          });
+        });
+        delEl.addEventListener('click', async () => {
+          await idbDel(d.key + '_img'); try { localStorage.removeItem(d.key + '_img'); } catch (_) {}
+          imgEl.src = ''; imgEl.classList.remove('active'); delEl.style.display = 'none'; fileEl.value = '';
+        });
+      });
+
+      // Luận biển số
+      const plateInput = document.getElementById('plate-input'), plateBtn = document.getElementById('btn-calc-plate'), plateOut = document.getElementById('plate-result');
+      const NUT_NOTES = {
+        1:'Khởi đầu, tự chủ, dễ tạo dấu ấn riêng.', 2:'Cân bằng, hài hòa, hợp đi đường dài.', 3:'Linh hoạt, cởi mở, nhiều cơ hội kết nối.',
+        4:'Chắc chắn, kỷ luật, thiên về nền tảng bền.', 5:'Năng động, đổi mới, hợp di chuyển nhiều.', 6:'Gắn kết, gia đình, tạo cảm giác an tâm.',
+        7:'Sâu sắc, thận trọng, ít phô trương.', 8:'Vận hành mạnh, chú trọng tích lũy và quy mô.', 9:'Trọn vẹn, bao quát, hướng về đích lớn.', 10:'Tròn trịa, dễ nhớ.'
+      };
+      const TAIL_NOTES = { '39':'Thần tài nhỏ','79':'Thần tài lớn','38':'Ông địa nhỏ','78':'Ông địa lớn','68':'Lộc phát','86':'Phát lộc','56':'Sinh lộc','88':'Song phát','99':'Trường cửu' };
+      function renderPlate(raw) {
+        const digits = (raw || '').replace(/\D/g, '');
+        if (!digits) { plateOut.textContent = 'Chưa nhập biển số hoặc không có chữ số.'; return; }
+        const sum = digits.split('').reduce((acc, d) => acc + Number(d), 0);
+        const nut = sum % 10 === 0 ? 10 : sum % 10;
+        let root = sum; while (root > 9) root = String(root).split('').reduce((a, b) => a + Number(b), 0);
+        const tail2 = digits.length >= 2 ? digits.slice(-2) : '';
+        const tailNote = TAIL_NOTES[tail2] ? ` • Đuôi <strong>${tail2}</strong> (${TAIL_NOTES[tail2]})` : '';
+        plateOut.innerHTML = `<div><strong>Biển số:</strong> ${raw.trim().toUpperCase()}</div><div><strong>Kết quả:</strong> ${nut === 10 ? '10 nút' : nut + ' nút'} (rút gọn: ${root})${tailNote}</div><div style="margin-top:6px;color:#cbd5e1;"><em>Tham khảo:</em> ${NUT_NOTES[nut]}</div>`;
+      }
+      const savedPlate = localStorage.getItem('vf7_plate') || '';
+      if (savedPlate) { plateInput.value = savedPlate; renderPlate(savedPlate); }
+      plateBtn.addEventListener('click', () => { const val = plateInput.value.trim(); localStorage.setItem('vf7_plate', val); renderPlate(val); });
+    })();
+  </script>
+</body>
+</html>
