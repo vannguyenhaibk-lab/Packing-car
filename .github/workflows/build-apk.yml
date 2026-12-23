@@ -312,7 +312,7 @@ jobs:
 
           g_p = Path("android/app/build.gradle")
           g = g_p.read_text(encoding="utf-8")
-          g, n = re.subn(r'(dependencies\s*\{)', r"\1\n    implementation 'androidx.car.app:app-projected:1.4.0'", g, count=1)
+          g, n = re.subn(r'(dependencies\s*\{)', r"\1\n    implementation 'androidx.car.app:app:1.4.0'\n    implementation 'androidx.car.app:app-projected:1.4.0'", g, count=1)
           assert n == 1, "Khong tim thay dependencies"
           g_p.write_text(g, encoding="utf-8")
 
