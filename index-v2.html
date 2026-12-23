@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VinFast VF 7 - Vị trí & Cảnh báo</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mycar Note" />
+  <link rel="manifest" href='data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22Mycar%20Note%22%2C%22short_name%22%3A%22Mycar%20Note%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230f172a%22%2C%22theme_color%22%3A%22%230f172a%22%7D' />
+  <title>Mycar Note - Vị trí & Cảnh báo</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -190,7 +196,6 @@
       color: #fff; background: var(--accent); text-decoration: none; cursor: pointer;
     }
     .mini-btn.del { background: var(--danger); }
-    /* Banner cảnh báo gần biển báo */
     #road-banner {
       position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 998;
       background: #7f1d1d; color: #fff; border: 1px solid #fca5a5;
@@ -202,7 +207,6 @@
       border: none; border-radius: 8px; padding: 6px 10px; font-weight: 700; cursor: pointer;
       background: #fff; color: #7f1d1d;
     }
-    /* Modal lên kính */
     #window-modal {
       position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
       display: none; align-items: center; justify-content: center; padding: 20px; z-index: 999;
@@ -229,7 +233,7 @@
 <body>
   <div class="app">
     <header>
-      <h1>VinFast VF 7</h1>
+      <h1>Mycar Note</h1>
       <span class="badge">Cảnh báo + Chia sẻ</span>
     </header>
 
@@ -239,7 +243,6 @@
       <button type="button" class="tab-btn" data-tab="docs">Giấy tờ</button>
     </div>
 
-    <!-- TAB 1: VỊ TRÍ XE -->
     <section id="tab-park" class="panel active">
       <div class="card">
         <h2>1. Chọn tầng / khu vực (tự bật camera sau)</h2>
@@ -286,7 +289,6 @@
       </div>
     </section>
 
-    <!-- TAB 2: BIỂN CẢNH BÁO GPS -->
     <section id="tab-signs" class="panel">
       <div class="card">
         <h2>Chọn nhanh biển cảnh báo (tự ghim GPS)</h2>
@@ -311,7 +313,6 @@
       </div>
     </section>
 
-    <!-- TAB 3: GIẤY TỜ & BIỂN SỐ -->
     <section id="tab-docs" class="panel">
       <div class="card">
         <h2>Bảo hiểm trách nhiệm dân sự (TNDS)</h2>
@@ -350,13 +351,11 @@
     </section>
   </div>
 
-  <!-- BANNER CẢNH BÁO KHI ĐI GẦN -->
   <div id="road-banner">
     <div id="road-banner-text">Cảnh báo phía trước</div>
     <button type="button" id="btn-hide-banner">Tắt</button>
   </div>
 
-  <!-- MODAL LÊN KÍNH -->
   <div id="window-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <h3>Nhắc kiểm tra xe</h3>
@@ -385,7 +384,6 @@
         { id: 'bump', label: 'Gờ / Dốc cao', voice: 'Cảnh báo có gờ giảm tốc hoặc dốc cao' }
       ];
 
-      // Tab
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -395,8 +393,7 @@
         });
       });
 
-      // IndexedDB ảnh
-      const DB_NAME = 'vf7_media_db';
+      const DB_NAME = 'mycar_note_media_db';
       const STORE = 'photos';
       let dbPromise = null;
       function openMediaDb() {
@@ -451,7 +448,6 @@
         });
       }
 
-      // Xem ảnh
       const imgModal = document.getElementById('img-modal');
       const imgModalSrc = document.getElementById('img-modal-src');
       imgModal.addEventListener('click', () => imgModal.classList.remove('show'));
@@ -478,7 +474,6 @@
         reader.readAsDataURL(file);
       }
 
-      // Giọng nói tiếng Việt
       function speakVietnamese(text) {
         try {
           if (!('speechSynthesis' in window)) return;
@@ -498,7 +493,6 @@
         } catch (_) {}
       }
 
-      // Modal lên kính
       function showWindowAlert() {
         document.getElementById('window-msg').textContent = WINDOW_MSG;
         document.getElementById('window-modal').classList.add('show');
@@ -510,11 +504,10 @@
         document.getElementById('window-modal').classList.remove('show');
       });
 
-      // GPS & Google Maps
       const gpsStatus = document.getElementById('gps-status');
       const btnOpenMaps = document.getElementById('btn-open-maps');
       function loadSavedGps() {
-        try { return JSON.parse(localStorage.getItem('vf7_gps') || 'null'); } catch (_) { return null; }
+        try { return JSON.parse(localStorage.getItem('mycar_gps') || 'null'); } catch (_) { return null; }
       }
       function renderGpsUi(gps) {
         if (gps && typeof gps.lat === 'number' && typeof gps.lng === 'number') {
@@ -540,7 +533,7 @@
           navigator.geolocation.getCurrentPosition(
             pos => {
               const gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, time: new Date().toLocaleTimeString('vi-VN') };
-              localStorage.setItem('vf7_gps', JSON.stringify(gps));
+              localStorage.setItem('mycar_gps', JSON.stringify(gps));
               renderGpsUi(gps);
               renderParkSummary();
             },
@@ -555,15 +548,14 @@
       }
       document.getElementById('btn-pin-gps').addEventListener('click', () => pinCurrentLocation(false));
 
-      // Chia sẻ nhanh vị trí + tầng
       function buildShareText() {
-        const floor = localStorage.getItem('vf7_floor') || 'Chưa chọn tầng';
-        const note = (document.getElementById('park-note').value || localStorage.getItem('vf7_park_note') || '').trim();
-        const time = localStorage.getItem('vf7_park_time') || '';
+        const floor = localStorage.getItem('mycar_floor') || 'Chưa chọn tầng';
+        const note = (document.getElementById('park-note').value || localStorage.getItem('mycar_park_note') || '').trim();
+        const time = localStorage.getItem('mycar_park_time') || '';
         const gps = loadSavedGps();
         const maps = gps ? `https://www.google.com/maps?q=${gps.lat},${gps.lng}` : 'Chưa có tọa độ GPS';
         return [
-          `VinFast VF 7 - Tầng/Khu: ${floor}`,
+          `Mycar Note - Tầng/Khu: ${floor}`,
           note ? `Ghi chú: ${note}` : null,
           time ? `Lưu lúc: ${time}` : null,
           `Maps: ${maps}`
@@ -573,7 +565,7 @@
       document.getElementById('btn-share-park').addEventListener('click', async () => {
         const text = buildShareText();
         if (navigator.share) {
-          try { await navigator.share({ title: 'Vị trí xe VinFast VF 7', text }); return; } catch (_) {}
+          try { await navigator.share({ title: 'Mycar Note - Vị trí xe', text }); return; } catch (_) {}
         }
         try { await navigator.clipboard?.writeText(text); alert('Đã copy nội dung chia sẻ.'); } catch (_) { alert(text); }
       });
@@ -583,7 +575,6 @@
         try { await navigator.clipboard?.writeText(text); alert('Đã copy vị trí + tầng.'); } catch (_) { alert(text); }
       });
 
-      // Camera sau (không gọi khi chọn tầng)
       const video = document.getElementById('cam-video');
       const camHint = document.getElementById('cam-hint');
       let stream = null;
@@ -616,7 +607,6 @@
         } catch (_) { return null; }
       }
 
-      // Ảnh đỗ xe
       let savedPhotos = [];
       let draftPhotos = [];
       const draftWrap = document.getElementById('draft-photos-wrap');
@@ -639,7 +629,7 @@
         });
       }
 
-      let selectedFloor = localStorage.getItem('vf7_floor') || '';
+      let selectedFloor = localStorage.getItem('mycar_floor') || '';
       const floorGrid = document.getElementById('floor-grid');
       FLOORS.forEach(f => {
         const btn = document.createElement('button');
@@ -656,12 +646,12 @@
 
       const parkNote = document.getElementById('park-note');
       const parkSummary = document.getElementById('park-summary');
-      parkNote.value = localStorage.getItem('vf7_park_note') || '';
+      parkNote.value = localStorage.getItem('mycar_park_note') || '';
 
       function renderParkSummary() {
-        const floor = localStorage.getItem('vf7_floor');
-        const note = localStorage.getItem('vf7_park_note') || '';
-        const time = localStorage.getItem('vf7_park_time') || '';
+        const floor = localStorage.getItem('mycar_floor');
+        const note = localStorage.getItem('mycar_park_note') || '';
+        const time = localStorage.getItem('mycar_park_time') || '';
         const gps = loadSavedGps();
         if (!floor && !savedPhotos.length && !gps) { parkSummary.textContent = 'Chưa có dữ liệu.'; return; }
         parkSummary.innerHTML = '';
@@ -688,16 +678,8 @@
       }
 
       async function initParkPhotos() {
-        const fromDb = await idbGet('vf7_park_photos');
-        if (Array.isArray(fromDb) && fromDb.length) savedPhotos = fromDb;
-        else {
-          try {
-            const legacyArr = JSON.parse(localStorage.getItem('vf7_park_photos') || '[]');
-            const legacyOne = localStorage.getItem('vf7_park_photo');
-            savedPhotos = Array.isArray(legacyArr) && legacyArr.length ? legacyArr : (legacyOne ? [legacyOne] : []);
-            if (savedPhotos.length) await idbSet('vf7_park_photos', savedPhotos);
-          } catch (_) { savedPhotos = []; }
-        }
+        const fromDb = await idbGet('mycar_park_photos');
+        savedPhotos = Array.isArray(fromDb) ? fromDb : [];
         renderParkSummary();
       }
       initParkPhotos();
@@ -720,16 +702,15 @@
         const merged = savedPhotos.concat(draftPhotos);
         if (frame) merged.push(frame);
         const nowStr = new Date().toLocaleString('vi-VN');
-        if (selectedFloor) localStorage.setItem('vf7_floor', selectedFloor);
-        localStorage.setItem('vf7_park_note', parkNote.value.trim());
-        localStorage.setItem('vf7_park_time', nowStr);
-        const ok = await idbSet('vf7_park_photos', merged);
+        if (selectedFloor) localStorage.setItem('mycar_floor', selectedFloor);
+        localStorage.setItem('mycar_park_note', parkNote.value.trim());
+        localStorage.setItem('mycar_park_time', nowStr);
+        const ok = await idbSet('mycar_park_photos', merged);
         if (ok) { savedPhotos = merged; draftPhotos = []; renderDraftPhotos(); }
         else alert('Không lưu thêm được ảnh mới (ảnh cũ vẫn được giữ).');
         stopCamera(); renderParkSummary(); showWindowAlert();
       });
 
-      // Biển cảnh báo GPS & cảnh báo khi đi gần
       const signGrid = document.getElementById('sign-grid');
       const signListEl = document.getElementById('sign-list');
       const radiusEl = document.getElementById('alert-radius');
@@ -740,10 +721,10 @@
       let watchId = null;
 
       function loadSigns() {
-        try { return JSON.parse(localStorage.getItem('vf7_road_signs') || '[]'); } catch (_) { return []; }
+        try { return JSON.parse(localStorage.getItem('mycar_road_signs') || '[]'); } catch (_) { return []; }
       }
       function saveSigns(arr) {
-        localStorage.setItem('vf7_road_signs', JSON.stringify(arr));
+        localStorage.setItem('mycar_road_signs', JSON.stringify(arr));
       }
       function distanceMeters(lat1, lon1, lat2, lon2) {
         const R = 6371000;
@@ -782,7 +763,7 @@
           const d = distanceMeters(lat, lng, s.lat, s.lng);
           if (d <= radius) {
             const last = lastAlertMap[s.id] || 0;
-            if (now - last > 180000) { // chống lặp lại trong 3 phút
+            if (now - last > 180000) {
               lastAlertMap[s.id] = now;
               const msg = `${s.voice}, cách khoảng ${Math.round(d)} mét`;
               bannerText.textContent = `⚠️ ${msg}`;
@@ -858,10 +839,9 @@
       document.getElementById('btn-hide-banner').addEventListener('click', () => banner.classList.remove('show'));
       startWatch();
 
-      // Giấy tờ
       const DOCS = [
-        { key: 'vf7_ins', dateId: 'ins-date', fileId: 'ins-file', imgId: 'ins-img', statusId: 'ins-status', delId: 'ins-del', label: 'bảo hiểm TNDS' },
-        { key: 'vf7_reg', dateId: 'reg-date', fileId: 'reg-file', imgId: 'reg-img', statusId: 'reg-status', delId: 'reg-del', label: 'đăng kiểm' }
+        { key: 'mycar_ins', dateId: 'ins-date', fileId: 'ins-file', imgId: 'ins-img', statusId: 'ins-status', delId: 'ins-del', label: 'bảo hiểm TNDS' },
+        { key: 'mycar_reg', dateId: 'reg-date', fileId: 'reg-file', imgId: 'reg-img', statusId: 'reg-status', delId: 'reg-del', label: 'đăng kiểm' }
       ];
       function updateDocStatus(el, dateStr, label) {
         el.className = 'status';
@@ -878,8 +858,7 @@
         const imgEl = document.getElementById(d.imgId), statusEl = document.getElementById(d.statusId), delEl = document.getElementById(d.delId);
         const savedDate = localStorage.getItem(d.key + '_date') || '';
         dateEl.value = savedDate; updateDocStatus(statusEl, savedDate, d.label);
-        let savedImg = await idbGet(d.key + '_img');
-        if (!savedImg) { savedImg = localStorage.getItem(d.key + '_img') || ''; if (savedImg) await idbSet(d.key + '_img', savedImg); }
+        const savedImg = await idbGet(d.key + '_img');
         if (savedImg) { imgEl.src = savedImg; imgEl.classList.add('active'); delEl.style.display = 'inline-block'; imgEl.addEventListener('click', () => openPhotoModal(imgEl.src)); }
         dateEl.addEventListener('change', () => { localStorage.setItem(d.key + '_date', dateEl.value); updateDocStatus(statusEl, dateEl.value, d.label); });
         fileEl.addEventListener('change', () => {
@@ -889,12 +868,11 @@
           });
         });
         delEl.addEventListener('click', async () => {
-          await idbDel(d.key + '_img'); try { localStorage.removeItem(d.key + '_img'); } catch (_) {}
+          await idbDel(d.key + '_img');
           imgEl.src = ''; imgEl.classList.remove('active'); delEl.style.display = 'none'; fileEl.value = '';
         });
       });
 
-      // Luận biển số
       const plateInput = document.getElementById('plate-input'), plateBtn = document.getElementById('btn-calc-plate'), plateOut = document.getElementById('plate-result');
       const NUT_NOTES = {
         1:'Khởi đầu, tự chủ, dễ tạo dấu ấn riêng.', 2:'Cân bằng, hài hòa, hợp đi đường dài.', 3:'Linh hoạt, cởi mở, nhiều cơ hội kết nối.',
@@ -912,9 +890,9 @@
         const tailNote = TAIL_NOTES[tail2] ? ` • Đuôi <strong>${tail2}</strong> (${TAIL_NOTES[tail2]})` : '';
         plateOut.innerHTML = `<div><strong>Biển số:</strong> ${raw.trim().toUpperCase()}</div><div><strong>Kết quả:</strong> ${nut === 10 ? '10 nút' : nut + ' nút'} (rút gọn: ${root})${tailNote}</div><div style="margin-top:6px;color:#cbd5e1;"><em>Tham khảo:</em> ${NUT_NOTES[nut]}</div>`;
       }
-      const savedPlate = localStorage.getItem('vf7_plate') || '';
+      const savedPlate = localStorage.getItem('mycar_plate') || '';
       if (savedPlate) { plateInput.value = savedPlate; renderPlate(savedPlate); }
-      plateBtn.addEventListener('click', () => { const val = plateInput.value.trim(); localStorage.setItem('vf7_plate', val); renderPlate(val); });
+      plateBtn.addEventListener('click', () => { const val = plateInput.value.trim(); localStorage.setItem('mycar_plate', val); renderPlate(val); });
     })();
   </script>
 </body>
