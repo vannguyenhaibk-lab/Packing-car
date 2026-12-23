@@ -271,8 +271,10 @@ jobs:
           g = gradle_p.read_text(encoding="utf-8")
           dep = '    implementation "androidx.car.app:app-projected:1.4.0"'
           if dep not in g:
-              g = re.sub(r'dependencies\s*\{', 'dependencies {\n' + dep, g, count=1)
-              gradle_p.write_text(g, encoding="utf-8")
+              g_new, n = re.subn(r'(dependencies\s*\{)', r'\1\n' + dep, g, count=1)
+              if n == 0:
+                  g_new = g + '\n\ndependencies {\n' + dep + '\n}\n'
+              gradle_p.write_text(g_new, encoding="utf-8")
 
           man_p = Path("android/app/src/main/AndroidManifest.xml")
           xml = man_p.read_text(encoding="utf-8")
@@ -300,6 +302,8 @@ jobs:
               xml = xml.replace('</application>', svc + '    </application>', 1)
           man_p.write_text(xml, encoding="utf-8")
           PY
+
+          grep -n "app-projected" android/app/build.gradle
 
       - name: Build Debug APK
         run: |
