@@ -59,7 +59,7 @@ jobs:
           before("if (navigator.share) {", "const S = window.Capacitor?.Plugins?.Share;\nif (S) { try { await S.share({ title: 'Mycar Note - Vị trí xe', text }); } catch (_) {} return; }")
           # Khong giu toa do cua lan do xe truoc
           rep("time: new Date().toLocaleTimeString('vi-VN') };", "time: new Date().toLocaleTimeString('vi-VN'), ts: Date.now() };")
-          after("const nowStr = new Date().toLocaleString('vi-VN');", "const old = loadSavedGps();\nif (!old || Date.now() - (old.ts || 0) > 600000) { localStorage.removeItem('mycar_gps'); renderGpsUi(null); pinCurrentLocation(false); }")
+          after("const nowStr = new Date().toLocaleString('vi-VN');", "const old = loadSavedGps();\nif (!old || Date.now() - (old.ts || 0) > 120000) { localStorage.removeItem('mycar_gps'); renderGpsUi(null); pinCurrentLocation(false); }")
           # Chong chen HTML
           rep("${note || '—'}", "${esc(note || '—')}")
           rep("${raw.trim().toUpperCase()}", "${esc(raw.trim().toUpperCase())}")
@@ -68,6 +68,17 @@ jobs:
           rep("const next = loadSigns(); next.splice(idx, 1); await saveSigns(next); renderSigns();", "const next = (await syncSignsFromNative()).filter(s => s.id !== item.id); await saveSigns(next); renderSigns();")
           before("list.unshift({", "list.splice(0, list.length, ...(await syncSignsFromNative()));")
           before("document.addEventListener('visibilitychange', () => {", "setInterval(syncSignsFromNative, 15000);")
+          # Luot do xe moi thay the luot cu
+          rep("const merged = savedPhotos.concat(draftPhotos);", "const merged = draftPhotos.slice();")
+          rep("Ảnh chờ lưu (không xóa ảnh cũ):", "Ảnh chờ lưu (sẽ thay ảnh cũ):")
+          # Ban kinh 70 m
+          rep("Bán kính cảnh báo khi đi gần:", "Bán kính cảnh báo: 70 mét")
+          rep('<select id="alert-radius">', '<select id="alert-radius" style="display:none">')
+          rep("const radius = Number(radiusEl.value || 180);", "const radius = 70;")
+          # Canh bao chay nen bang dich vu Android
+          rep("speakVietnamese(msg);", "if (!mycarPrefsPlugin?.startAlerts) speakVietnamese(msg);")
+          after("function startWatch() {", "mycarPrefsPlugin?.startAlerts?.();")
+          after("function stopWatch() {", "mycarPrefsPlugin?.stopAlerts?.();")
           p.write_text(h, encoding="utf-8")
           PY
 
@@ -136,6 +147,20 @@ jobs:
               call.resolve();
             }
 
+            @PluginMethod
+            public void startAlerts(PluginCall call) {
+              prefs().edit().putBoolean("alerts_on", true).apply();
+              AlertService.start(getContext());
+              call.resolve();
+            }
+          
+            @PluginMethod
+            public void stopAlerts(PluginCall call) {
+              prefs().edit().putBoolean("alerts_on", false).apply();
+              getContext().stopService(new android.content.Intent(getContext(), AlertService.class));
+              call.resolve();
+            }
+          
             private SharedPreferences prefs() {
               return getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             }
@@ -155,6 +180,107 @@ jobs:
           }
           EOF
 
+          cat << 'EOF' > android/app/src/main/java/com/mycarnote/app/car/AlertService.java
+          package com.mycarnote.app.car;
+          
+          import android.Manifest;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.PackageManager;
+          import android.content.pm.ServiceInfo;
+          import android.location.Location;
+          import android.location.LocationListener;
+          import android.location.LocationManager;
+          import android.os.Bundle;
+          import android.os.IBinder;
+          import android.os.Looper;
+          import android.speech.tts.TextToSpeech;
+          import androidx.core.app.NotificationChannelCompat;
+          import androidx.core.app.NotificationCompat;
+          import androidx.core.app.NotificationManagerCompat;
+          import androidx.core.app.ServiceCompat;
+          import androidx.core.content.ContextCompat;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.util.HashMap;
+          import java.util.Locale;
+          
+          public class AlertService extends Service implements LocationListener {
+            private TextToSpeech tts;
+            private final HashMap<String, Long> spoken = new HashMap<>();
+          
+            static void start(Context c) {
+              if (ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+              ContextCompat.startForegroundService(c, new Intent(c, AlertService.class));
+            }
+          
+            public static void resume(Context c) {
+              if (c.getSharedPreferences(MycarPrefsPlugin.PREFS_NAME, MODE_PRIVATE).getBoolean("alerts_on", true)) start(c);
+            }
+          
+            @Override
+            public void onCreate() {
+              super.onCreate();
+              NotificationManagerCompat.from(this).createNotificationChannel(
+                new NotificationChannelCompat.Builder("alerts", NotificationManagerCompat.IMPORTANCE_LOW).setName("Canh bao duong").build());
+              PendingIntent stop = PendingIntent.getService(this, 0, new Intent(this, AlertService.class).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE);
+              ServiceCompat.startForeground(this, 1, new NotificationCompat.Builder(this, "alerts")
+                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .setContentTitle("Mycar Note đang cảnh báo trong 70 m")
+                .addAction(0, "Tắt", stop)
+                .setOngoing(true).build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+              tts = new TextToSpeech(this, st -> { if (st == TextToSpeech.SUCCESS) tts.setLanguage(new Locale("vi", "VN")); });
+              try {
+                ((LocationManager) getSystemService(LOCATION_SERVICE)).requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper());
+              } catch (Exception e) { stopSelf(); }
+            }
+          
+            @Override
+            public int onStartCommand(Intent i, int flags, int id) {
+              if (i != null && "STOP".equals(i.getAction())) {
+                getSharedPreferences(MycarPrefsPlugin.PREFS_NAME, MODE_PRIVATE).edit().putBoolean("alerts_on", false).apply();
+                stopSelf();
+                return START_NOT_STICKY;
+              }
+              return START_STICKY;
+            }
+          
+            @Override
+            public void onLocationChanged(Location loc) {
+              SharedPreferences prefs = getSharedPreferences(MycarPrefsPlugin.PREFS_NAME, MODE_PRIVATE);
+              try {
+                JSONArray arr = new JSONArray(prefs.getString(MycarPrefsPlugin.KEY_SIGNS, "[]"));
+                long now = System.currentTimeMillis();
+                float[] d = new float[1];
+                for (int i = 0; i < arr.length(); i++) {
+                  JSONObject s = arr.getJSONObject(i);
+                  Location.distanceBetween(loc.getLatitude(), loc.getLongitude(), s.getDouble("lat"), s.getDouble("lng"), d);
+                  Long last = spoken.get(s.getString("id"));
+                  if (d[0] <= 70 && (last == null || now - last > 180000)) {
+                    spoken.put(s.getString("id"), now);
+                    tts.speak(s.optString("voice", "Cảnh báo phía trước"), TextToSpeech.QUEUE_ADD, null, "alert");
+                  }
+                }
+              } catch (Exception ignored) {}
+            }
+          
+            @Override public void onStatusChanged(String p, int st, Bundle e) {}
+            @Override public void onProviderEnabled(String p) {}
+            @Override public void onProviderDisabled(String p) {}
+            @Override public IBinder onBind(Intent i) { return null; }
+          
+            @Override
+            public void onDestroy() {
+              ((LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(this);
+              if (tts != null) tts.shutdown();
+              super.onDestroy();
+            }
+          }
+          EOF
+          
           cat << 'EOF' > android/app/src/main/java/com/mycarnote/app/car/MycarScreen.java
           package com.mycarnote.app.car;
 
@@ -284,6 +410,7 @@ jobs:
           import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
           import com.mycarnote.app.car.MycarPrefsPlugin;
+          import com.mycarnote.app.car.AlertService;
           import java.util.ArrayList;
           import java.util.List;
 
@@ -295,7 +422,14 @@ jobs:
               String[] perms = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.CAMERA};
               List<String> missing = new ArrayList<>();
               for (String p : perms) if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
+              if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) missing.add("android.permission.POST_NOTIFICATIONS");
               if (!missing.isEmpty()) ActivityCompat.requestPermissions(this, missing.toArray(new String[0]), 1001);
+            }
+          
+            @Override
+            public void onResume() {
+              super.onResume();
+              AlertService.resume(this);
             }
           }
           EOF
@@ -319,7 +453,7 @@ jobs:
           m = Path("android/app/src/main/AndroidManifest.xml")
           x = m.read_text(encoding="utf-8")
           top = ''
-          for name in ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "CAMERA"]:
+          for name in ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "CAMERA", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_LOCATION", "POST_NOTIFICATIONS"]:
               if "android.permission." + name not in x:
                   top += f'<uses-permission android:name="android.permission.{name}" />\n    '
           top += '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    '
@@ -333,6 +467,7 @@ jobs:
                           <category android:name="androidx.car.app.category.POI" />
                       </intent-filter>
                   </service>
+                  <service android:name=".car.AlertService" android:exported="false" android:foregroundServiceType="location" />
               </application>'''
           assert '</application>' in x
           x = x.replace('</application>', app, 1)
