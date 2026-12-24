@@ -1008,6 +1008,70 @@
       const savedPlate = localStorage.getItem('mycar_plate') || '';
       if (savedPlate) { plateInput.value = savedPlate; renderPlate(savedPlate); }
       plateBtn.addEventListener('click', () => { const val = plateInput.value.trim(); localStorage.setItem('mycar_plate', val); renderPlate(val); });
+// === ĐỒNG BỘ BIỂN CẢNH BÁO DÙNG CHUNG (SUPABASE) ===
+const SUPABASE_URL = 'https://ojccardjgacbdcbzjaiu.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_T7ISicwPOtV8Ta2lcd_RQg_Qpzxka2b'
+;
+
+function getDeviceId() {
+let id = localStorage.getItem('mycar_device_id');
+if (!id) {
+id = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+localStorage.setItem('mycar_device_id', id);
+}
+return id;
+}
+
+async function pullSharedSigns() {
+if (!SUPABASE_URL.includes('supabase.co') || SUPABASE_ANON_KEY.includes('YOUR_')) return;
+try {
+const res = await fetch(
+${SUPABASE_URL}/rest/v1/road_signs?select=*&order=created_at.desc&limit=200, { headers: { apikey: SUPABASE_ANON_KEY, Authorization:Bearer ${SUPABASE_ANON_KEY}
+}
+}
+);
+if (!res.ok) return;
+const rows = await res.json();
+const shared = rows.map(r => ({
+id: r.id,
+label: r.label,
+voice: r.voice,
+lat: Number(r.lat),
+lng: Number(r.lng),
+time: r.time_label || ''
+}));
+const localList = loadSigns();
+const merged = normalizeSigns(shared.concat(localList));
+await saveSigns(merged);
+renderSigns();
+} catch (_) {}
+}
+
+async function pushSharedSign(item) {
+if (!SUPABASE_URL.includes('supabase.co') || SUPABASE_ANON_KEY.includes('YOUR_')) return;
+try {
+await fetch(${SUPABASE_URL}/rest/v1/road_signs, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization:Bearer ${SUPABASE_ANON_KEY},
+Prefer: 'resolution=merge-duplicates'
+},
+body: JSON.stringify({
+id: item.id,
+label: item.label,
+voice: item.voice,
+lat: item.lat,
+lng: item.lng,
+time_label: item.time,
+device_id: getDeviceId()
+})
+});
+} catch (_) {}
+}
+
+pullSharedSigns();
+document.addEventListener('visibilitychange', () => {
+if (!document.hidden) pullSharedSigns();
+});
+document.querySelector('[data-tab="signs"]')?.addEventListener('click', pullSharedSigns);
+
     })();
   </script>
 </body>
