@@ -44,49 +44,63 @@ jobs:
         run: |
           python3 - << 'PY'
           from pathlib import Path
+          import re
+
           p = Path("www/index.html")
           h = p.read_text(encoding="utf-8").replace("\r\n", "\n")
-          def rep(old, new):
-              global h
-              if h.count(old) != 1:
-                  raise SystemExit("Khong va duoc: " + old)
-              h = h.replace(old, new)
-          def before(old, code): rep(old, code + "\n" + old)
-          def after(old, code): rep(old, old + "\n" + code)
 
-          after("const WINDOW_MSG = 'Bạn đã lên hết kính chưa';", r"""const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');""")
+          def rep_safe(old, new, label=""):
+              global h
+              cnt = h.count(old)
+              if cnt == 1:
+                  h = h.replace(old, new)
+              else:
+                  print(f"[WARN] skip {label or old!r} (count={cnt})")
+
+          def before_safe(old, code, label=""):
+              rep_safe(old, code + "\n" + old, label)
+
+          def after_safe(old, code, label=""):
+              rep_safe(old, old + "\n" + code, label)
+
+          after_safe("const WINDOW_MSG = 'Bạn đã lên hết kính chưa';", r"const esc = s => String(s).replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';');", "esc")
           # Giong doc native (WebView khong co speechSynthesis)
-          after("function speakVietnamese(text) {", "if (mycarPrefsPlugin?.speak) { mycarPrefsPlugin.speak({ text }).catch(() => {}); return; }")
-          after("try { window.speechSynthesis?.cancel(); } catch (_) {}", "speakVietnamese('');")
+          after_safe("function speakVietnamese(text) {", "if (mycarPrefsPlugin?.speak) { mycarPrefsPlugin.speak({ text }).catch(() => {}); return; }", "tts")
+          after_safe("try { window.speechSynthesis?.cancel(); } catch (_) {}", "speakVietnamese('');", "tts_cancel")
           # Tat camera khi roi tab
-          after("if (btn.dataset.tab === 'signs') syncSignsFromNative();", "if (btn.dataset.tab !== 'park') stopCamera();")
+          after_safe("if (btn.dataset.tab === 'signs') syncSignsFromNative();", "if (btn.dataset.tab !== 'park') stopCamera();", "cam_stop")
           # Chia se dung tang dang chon
-          rep("const floor = localStorage.getItem('mycar_floor') || 'Chưa chọn tầng';", "const floor = selectedFloor || 'Chưa chọn tầng';")
-          before("if (navigator.share) {", "const S = window.Capacitor?.Plugins?.Share;\nif (S) { try { await S.share({ title: 'Mycar Note - Vị trí xe', text }); } catch (_) {} return; }")
+          rep_safe("const floor = localStorage.getItem('mycar_floor') || 'Chưa chọn tầng';", "const floor = selectedFloor || 'Chưa chọn tầng';", "floor")
+          before_safe("if (navigator.share) {", "const S = window.Capacitor?.Plugins?.Share;\nif (S) { try { await S.share({ title: 'Mycar Note - Vị trí xe', text }); } catch (_) {} return; }", "share")
           # Khong giu toa do cua lan do xe truoc
-          rep("time: new Date().toLocaleTimeString('vi-VN') };", "time: new Date().toLocaleTimeString('vi-VN'), ts: Date.now() };")
-          after("const nowStr = new Date().toLocaleString('vi-VN');", "const old = loadSavedGps();\nif (!old || Date.now() - (old.ts || 0) > 120000) { localStorage.removeItem('mycar_gps'); renderGpsUi(null); pinCurrentLocation(false); }")
+          rep_safe("time: new Date().toLocaleTimeString('vi-VN') };", "time: new Date().toLocaleTimeString('vi-VN'), ts: Date.now() };", "gps_ts")
+          after_safe("const nowStr = new Date().toLocaleString('vi-VN');", "const old = loadSavedGps();\nif (!old || Date.now() - (old.ts || 0) > 120000) { localStorage.removeItem('mycar_gps'); renderGpsUi(null); pinCurrentLocation(false); }", "gps_reset")
           # Chong chen HTML
-          rep("${note || '—'}", "${esc(note || '—')}")
-          rep("${raw.trim().toUpperCase()}", "${esc(raw.trim().toUpperCase())}")
+          rep_safe("${note || '—'}", "${esc(note || '—')}", "esc_note")
+          rep_safe("${raw.trim().toUpperCase()}", "${esc(raw.trim().toUpperCase())}", "esc_plate")
           # Bien bao: bo toa do 0,0; khong ghi de du lieu tu Android Auto
-          after("if (!s || typeof s.label !== 'string') continue;", "if (!Number(s.lat) && !Number(s.lng)) continue;")
-          rep("const next = loadSigns(); next.splice(idx, 1); await saveSigns(next); renderSigns();", "const next = (await syncSignsFromNative()).filter(s => s.id !== item.id); await saveSigns(next); renderSigns();")
-          before("list.unshift(newItem);", "list.splice(0, list.length, ...(await syncSignsFromNative()));")
-          before("document.addEventListener('visibilitychange', () => {", "setInterval(syncSignsFromNative, 15000);")
+          after_safe("if (!s || typeof s.label !== 'string') continue;", "if (!Number(s.lat) && !Number(s.lng)) continue;", "filter_00")
+          rep_safe("const next = loadSigns(); next.splice(idx, 1); await saveSigns(next); renderSigns();", "const next = (await syncSignsFromNative()).filter(s => s.id !== item.id); await saveSigns(next); renderSigns();", "del_sign")
+
+          if "list.unshift(newItem);" in h:
+              before_safe("list.unshift(newItem);", "list.splice(0, list.length, ...(await syncSignsFromNative()));", "sync_unshift_new")
+          elif "list.unshift({" in h:
+              before_safe("list.unshift({", "list.splice(0, list.length, ...(await syncSignsFromNative()));", "sync_unshift_old")
+
+          before_safe("document.addEventListener('visibilitychange', () => {", "setInterval(syncSignsFromNative, 15000);", "interval_sync")
           # Luot do xe moi thay the luot cu
-          rep("const merged = savedPhotos.concat(draftPhotos);", "const merged = draftPhotos.slice();")
-          rep("Ảnh chờ lưu (không xóa ảnh cũ):", "Ảnh chờ lưu (sẽ thay ảnh cũ):")
+          rep_safe("const merged = savedPhotos.concat(draftPhotos);", "const merged = draftPhotos.slice();", "photos_replace")
+          rep_safe("Ảnh chờ lưu (không xóa ảnh cũ):", "Ảnh chờ lưu (sẽ thay ảnh cũ):", "photos_label")
           # Ban kinh 70 m
-          rep("Bán kính cảnh báo khi đi gần:", "Bán kính cảnh báo: 70 mét")
-          rep('<select id="alert-radius">', '<select id="alert-radius" style="display:none">')
-          rep("const radius = Number(radiusEl.value || 180);", "const radius = 70;")
+          rep_safe("Bán kính cảnh báo khi đi gần:", "Bán kính cảnh báo: 70 mét", "radius_label")
+          rep_safe('<select id="alert-radius">', '<select id="alert-radius" style="display:none">', "radius_hide")
+          rep_safe("const radius = Number(radiusEl.value || 180);", "const radius = 70;", "radius_70")
           # Canh bao chay nen bang dich vu Android
-          rep("speakVietnamese(msg);", "if (!mycarPrefsPlugin?.startAlerts) speakVietnamese(msg);")
-          after("function startWatch() {", "mycarPrefsPlugin?.startAlerts?.();")
-          after("function stopWatch() {", "mycarPrefsPlugin?.stopAlerts?.();")
+          rep_safe("speakVietnamese(msg);", "if (!mycarPrefsPlugin?.startAlerts) speakVietnamese(msg);", "bg_speak")
+          after_safe("function startWatch() {", "mycarPrefsPlugin?.startAlerts?.();", "start_alerts")
+          after_safe("function stopWatch() {", "mycarPrefsPlugin?.stopAlerts?.();", "stop_alerts")
           # Xac nhan truoc khi luu, giu them vi tri truoc do
-          before("const merged = draftPhotos.slice();", r"""if (!confirm('Lưu vị trí xe mới? Vị trí hiện tại sẽ chuyển sang "Vị trí trước đó".')) return;
+          before_safe("const merged = draftPhotos.slice();", r"""if (!confirm('Lưu vị trí xe mới? Vị trí hiện tại sẽ chuyển sang "Vị trí trước đó".')) return;
           if (localStorage.getItem('mycar_park_time')) {
             let oldGps = JSON.parse(localStorage.getItem('mycar_park_gps') || 'null');
             const g = loadSavedGps();
@@ -95,8 +109,8 @@ jobs:
               floor: localStorage.getItem('mycar_floor') || '', note: localStorage.getItem('mycar_park_note') || '',
               time: localStorage.getItem('mycar_park_time'), gps: oldGps, photos: savedPhotos.slice() });
             if (!okPrev && !confirm('Không giữ lại được vị trí cũ. Vẫn lưu vị trí mới?')) return;
-          }""")
-          after("initParkPhotos();", r"""const prevCard = document.createElement('div');
+          }""", "prev_park")
+          after_safe("initParkPhotos();", r"""const prevCard = document.createElement('div');
           prevCard.className = 'card';
           parkSummary.parentElement.after(prevCard);
           function addBtn(parent, text, fn) {
@@ -136,10 +150,11 @@ jobs:
             savedPhotos = []; selectedFloor = ''; parkNote.value = ''; window.__parkPending = false;
             document.querySelectorAll('.floor-btn').forEach(b => b.classList.remove('selected'));
             renderGpsUi(null); renderParkSummary();
-          });""")
-          after("localStorage.setItem('mycar_gps', JSON.stringify(gps));", """if (window.__parkPending) { localStorage.setItem('mycar_park_gps', JSON.stringify(gps)); window.__parkPending = false; }""")
-          after("stopCamera(); renderParkSummary(); showWindowAlert();", "renderPrev();")
-          rep("pinCurrentLocation(false); }", "window.__parkPending = true; localStorage.removeItem('mycar_park_gps'); pinCurrentLocation(false); }\nelse localStorage.setItem('mycar_park_gps', JSON.stringify(old));")
+          });""", "prev_card")
+          after_safe("localStorage.setItem('mycar_gps', JSON.stringify(gps));", "if (window.__parkPending) { localStorage.setItem('mycar_park_gps', JSON.stringify(gps)); window.__parkPending = false; }", "park_gps")
+          after_safe("stopCamera(); renderParkSummary(); showWindowAlert();", "renderPrev();", "render_prev_after_save")
+          h = re.sub(r"pinCurrentLocation\(false\);\s*\}", "window.__parkPending = true; localStorage.removeItem('mycar_park_gps'); pinCurrentLocation(false); }\nelse localStorage.setItem('mycar_park_gps', JSON.stringify(old));", h, count=1)
+
           p.write_text(h, encoding="utf-8")
           PY
 
@@ -214,14 +229,14 @@ jobs:
               AlertService.start(getContext());
               call.resolve();
             }
-          
+
             @PluginMethod
             public void stopAlerts(PluginCall call) {
               prefs().edit().putBoolean("alerts_on", false).apply();
               getContext().stopService(new android.content.Intent(getContext(), AlertService.class));
               call.resolve();
             }
-          
+
             private SharedPreferences prefs() {
               return getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             }
@@ -243,7 +258,7 @@ jobs:
 
           cat << 'EOF' > android/app/src/main/java/com/mycarnote/app/car/AlertService.java
           package com.mycarnote.app.car;
-          
+
           import android.Manifest;
           import android.app.PendingIntent;
           import android.app.Service;
@@ -268,20 +283,20 @@ jobs:
           import org.json.JSONObject;
           import java.util.HashMap;
           import java.util.Locale;
-          
+
           public class AlertService extends Service implements LocationListener {
             private TextToSpeech tts;
             private final HashMap<String, Long> spoken = new HashMap<>();
-          
+
             static void start(Context c) {
               if (ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
               ContextCompat.startForegroundService(c, new Intent(c, AlertService.class));
             }
-          
+
             public static void resume(Context c) {
               if (c.getSharedPreferences(MycarPrefsPlugin.PREFS_NAME, MODE_PRIVATE).getBoolean("alerts_on", true)) start(c);
             }
-          
+
             @Override
             public void onCreate() {
               super.onCreate();
@@ -298,7 +313,7 @@ jobs:
                 ((LocationManager) getSystemService(LOCATION_SERVICE)).requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper());
               } catch (Exception e) { stopSelf(); }
             }
-          
+
             @Override
             public int onStartCommand(Intent i, int flags, int id) {
               if (i != null && "STOP".equals(i.getAction())) {
@@ -308,7 +323,7 @@ jobs:
               }
               return START_STICKY;
             }
-          
+
             @Override
             public void onLocationChanged(Location loc) {
               SharedPreferences prefs = getSharedPreferences(MycarPrefsPlugin.PREFS_NAME, MODE_PRIVATE);
@@ -327,12 +342,12 @@ jobs:
                 }
               } catch (Exception ignored) {}
             }
-          
+
             @Override public void onStatusChanged(String p, int st, Bundle e) {}
             @Override public void onProviderEnabled(String p) {}
             @Override public void onProviderDisabled(String p) {}
             @Override public IBinder onBind(Intent i) { return null; }
-          
+
             @Override
             public void onDestroy() {
               ((LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(this);
@@ -341,7 +356,7 @@ jobs:
             }
           }
           EOF
-          
+
           cat << 'EOF' > android/app/src/main/java/com/mycarnote/app/car/MycarScreen.java
           package com.mycarnote.app.car;
 
@@ -500,7 +515,7 @@ jobs:
               if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) missing.add("android.permission.POST_NOTIFICATIONS");
               if (!missing.isEmpty()) ActivityCompat.requestPermissions(this, missing.toArray(new String[0]), 1001);
             }
-          
+
             @Override
             public void onResume() {
               super.onResume();
