@@ -6,6 +6,12 @@ on:
     paths:
       - 'index.html'
       - 'index-v2.html'
+      - '*.png'
+      - '*.jpg'
+      - '*.jpeg'
+      - '*.PNG'
+      - '*.JPG'
+      - '*.JPEG'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
@@ -406,6 +412,7 @@ jobs:
           import android.Manifest;
           import android.content.pm.PackageManager;
           import android.os.Bundle;
+          import androidx.activity.OnBackPressedCallback;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
@@ -419,6 +426,19 @@ jobs:
             public void onCreate(Bundle savedInstanceState) {
               registerPlugin(MycarPrefsPlugin.class);
               super.onCreate(savedInstanceState);
+              getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                  String js = "(function(){var m=document.querySelector('#img-modal.show,#window-modal.show');if(m){m.classList.remove('show');return true}return false})()";
+                  getBridge().getWebView().evaluateJavascript(js, result -> {
+                    if (!"true".equals(result)) {
+                      setEnabled(false);
+                      getOnBackPressedDispatcher().onBackPressed();
+                      setEnabled(true);
+                    }
+                  });
+                }
+              });
               String[] perms = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.CAMERA};
               List<String> missing = new ArrayList<>();
               for (String p : perms) if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
@@ -473,6 +493,25 @@ jobs:
           x = x.replace('</application>', app, 1)
           m.write_text(x, encoding="utf-8")
           PY
+
+      - name: App icon
+        run: |
+          SRC=""
+          for f in icon.* *.png *.jpg *.jpeg *.PNG *.JPG *.JPEG; do [ -f "$f" ] && SRC="$f" && break; done
+          if [ -z "$SRC" ]; then echo "Thieu file logo icon.png o thu muc goc repo"; exit 1; fi
+          command -v convert >/dev/null || { sudo apt-get update && sudo apt-get install -y imagemagick; }
+          RES=android/app/src/main/res
+          BG="#$(convert "$SRC" -alpha off -depth 8 -format '%[hex:p{5,5}]' info: | cut -c1-6)"
+          for d in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+            IFS=: read -r name size fg <<< "$d"
+            dir="$RES/mipmap-$name"
+            inner=$((size * 90 / 100))
+            art=$((fg * 62 / 100))
+            convert "$SRC" -resize ${inner}x${inner} -background "$BG" -gravity center -extent ${size}x${size} "$dir/ic_launcher.png"
+            cp "$dir/ic_launcher.png" "$dir/ic_launcher_round.png"
+            convert "$SRC" -resize ${art}x${art} -background "$BG" -gravity center -extent ${fg}x${fg} "$dir/ic_launcher_foreground.png"
+          done
+          printf '<resources><color name="ic_launcher_background">%s</color></resources>\n' "$BG" > $RES/values/ic_launcher_background.xml
 
       - name: Build Debug APK
         run: |
