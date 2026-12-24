@@ -72,7 +72,7 @@ jobs:
           # Bien bao: bo toa do 0,0; khong ghi de du lieu tu Android Auto
           after("if (!s || typeof s.label !== 'string') continue;", "if (!Number(s.lat) && !Number(s.lng)) continue;")
           rep("const next = loadSigns(); next.splice(idx, 1); await saveSigns(next); renderSigns();", "const next = (await syncSignsFromNative()).filter(s => s.id !== item.id); await saveSigns(next); renderSigns();")
-          before("list.unshift({", "list.splice(0, list.length, ...(await syncSignsFromNative()));")
+          before("list.unshift(newItem);", "list.splice(0, list.length, ...(await syncSignsFromNative()));")
           before("document.addEventListener('visibilitychange', () => {", "setInterval(syncSignsFromNative, 15000);")
           # Luot do xe moi thay the luot cu
           rep("const merged = savedPhotos.concat(draftPhotos);", "const merged = draftPhotos.slice();")
