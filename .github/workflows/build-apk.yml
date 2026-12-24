@@ -85,6 +85,61 @@ jobs:
           rep("speakVietnamese(msg);", "if (!mycarPrefsPlugin?.startAlerts) speakVietnamese(msg);")
           after("function startWatch() {", "mycarPrefsPlugin?.startAlerts?.();")
           after("function stopWatch() {", "mycarPrefsPlugin?.stopAlerts?.();")
+          # Xac nhan truoc khi luu, giu them vi tri truoc do
+          before("const merged = draftPhotos.slice();", r"""if (!confirm('Lưu vị trí xe mới? Vị trí hiện tại sẽ chuyển sang "Vị trí trước đó".')) return;
+          if (localStorage.getItem('mycar_park_time')) {
+            let oldGps = JSON.parse(localStorage.getItem('mycar_park_gps') || 'null');
+            const g = loadSavedGps();
+            if (!oldGps && g && Date.now() - (g.ts || 0) > 120000) oldGps = g;
+            const okPrev = await idbSet('mycar_park_prev', {
+              floor: localStorage.getItem('mycar_floor') || '', note: localStorage.getItem('mycar_park_note') || '',
+              time: localStorage.getItem('mycar_park_time'), gps: oldGps, photos: savedPhotos.slice() });
+            if (!okPrev && !confirm('Không giữ lại được vị trí cũ. Vẫn lưu vị trí mới?')) return;
+          }""")
+          after("initParkPhotos();", r"""const prevCard = document.createElement('div');
+          prevCard.className = 'card';
+          parkSummary.parentElement.after(prevCard);
+          function addBtn(parent, text, fn) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'mini-btn del'; b.textContent = text; b.style.marginTop = '10px';
+            b.addEventListener('click', fn); parent.appendChild(b);
+          }
+          async function renderPrev() {
+            const v = await idbGet('mycar_park_prev');
+            prevCard.style.display = v ? 'block' : 'none';
+            if (!v) return;
+            prevCard.innerHTML = `<h2>Vị trí trước đó</h2><div class="saved-box"><strong>Tầng/Khu:</strong> ${esc(v.floor || 'Chưa chọn')}<br><strong>Ghi chú:</strong> ${esc(v.note || '—')}<br><strong>Thời gian:</strong> ${esc(v.time)}</div>`;
+            if (v.gps) {
+              const a = document.createElement('a');
+              a.href = `https://www.google.com/maps?q=${v.gps.lat},${v.gps.lng}`;
+              a.target = '_blank'; a.textContent = 'Mở trên Google Maps'; a.style.color = '#93c5fd';
+              prevCard.appendChild(a);
+            }
+            const grid = document.createElement('div'); grid.className = 'photo-grid';
+            (v.photos || []).forEach(src => {
+              const item = document.createElement('div'); item.className = 'photo-item';
+              const img = document.createElement('img'); img.src = src;
+              img.addEventListener('click', () => openPhotoModal(src));
+              item.appendChild(img); grid.appendChild(item);
+            });
+            prevCard.appendChild(grid);
+            addBtn(prevCard, 'Xóa vị trí trước đó', async () => {
+              if (!confirm('Xóa vị trí trước đó?')) return;
+              await idbDel('mycar_park_prev'); renderPrev();
+            });
+          }
+          renderPrev();
+          addBtn(parkSummary.parentElement, 'Xóa vị trí hiện tại', async () => {
+            if (!confirm('Xóa vị trí hiện tại?')) return;
+            ['mycar_floor', 'mycar_park_note', 'mycar_park_time', 'mycar_gps', 'mycar_park_gps'].forEach(k => localStorage.removeItem(k));
+            await idbDel('mycar_park_photos');
+            savedPhotos = []; selectedFloor = ''; parkNote.value = ''; window.__parkPending = false;
+            document.querySelectorAll('.floor-btn').forEach(b => b.classList.remove('selected'));
+            renderGpsUi(null); renderParkSummary();
+          });""")
+          after("localStorage.setItem('mycar_gps', JSON.stringify(gps));", """if (window.__parkPending) { localStorage.setItem('mycar_park_gps', JSON.stringify(gps)); window.__parkPending = false; }""")
+          after("stopCamera(); renderParkSummary(); showWindowAlert();", "renderPrev();")
+          rep("pinCurrentLocation(false); }", "window.__parkPending = true; localStorage.removeItem('mycar_park_gps'); pinCurrentLocation(false); }\nelse localStorage.setItem('mycar_park_gps', JSON.stringify(old));")
           p.write_text(h, encoding="utf-8")
           PY
 
